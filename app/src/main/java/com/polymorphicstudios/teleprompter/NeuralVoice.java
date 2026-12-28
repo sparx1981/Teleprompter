@@ -30,7 +30,7 @@ final class NeuralVoice {
     boolean installed(){if(!new File(pack,"verified").isFile())return false;for(String f:FILES)if(!new File(pack,f).isFile()||new File(pack,f).length()==0)return false;return true;}
     static boolean isNeural(String key){return key!=null&&key.startsWith(PREFIX);}
     static int id(String key){try{return Integer.parseInt(key.substring(PREFIX.length()));}catch(Exception e){return -1;}}
-    static String label(String key){int id=id(key);for(int i=0;i<IDS.length;i++)if(IDS[i]==id)return "Studio · "+NAMES[i];return "Studio voice";}
+    static String label(String key){int id=id(key);for(int i=0;i<IDS.length;i++)if(IDS[i]==id)return "Studio HQ · "+NAMES[i];return "Studio voice";}
     private void ensurePack() throws IOException {
         if(installed())return;
         File temp=new File(context.getFilesDir(),"studio-install.part");

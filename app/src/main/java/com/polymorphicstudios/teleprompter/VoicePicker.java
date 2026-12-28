@@ -17,31 +17,44 @@ final class VoicePicker {
     }
     static String label(MainActivity a,String key){
         if(NeuralVoice.isNeural(key))return NeuralVoice.label(key);
-        if(key.equals("auto"))return "Automatic · offline";
-        if(key.equals("lower"))return "Lower pitch (not a gender)";
-        if(key.equals("higher"))return "Higher pitch (not a gender)";
+        if(key.equals("auto"))return "Automatic · Studio HQ";
+        if(key.equals("lower"))return "Device voice · lower pitch (not a gender)";
+        if(key.equals("higher"))return "Device voice · higher pitch (not a gender)";
         String saved=a.getPreferences(0).getString("voiceLabel:"+key,"");
         return saved.isEmpty()?"Installed voice · "+key:saved;
+    }
+    // Keys are stable across versions; changing display order must not change saved voices.
+    static ArrayList<String> orderedKeys(Collection<String> deviceKeys,boolean studio,String current){
+        LinkedHashSet<String> result=new LinkedHashSet<>();
+        if(studio)for(int id:NeuralVoice.IDS)result.add(NeuralVoice.PREFIX+id);
+        result.add("auto");result.addAll(deviceKeys);result.add("lower");result.add("higher");
+        if(current!=null&&!current.isEmpty())result.add(current);
+        return new ArrayList<>(result);
     }
     static void choose(MainActivity a,String name,String current,Consumer<String> selected){
         PartnerVoice engine=a.partner();boolean[] opened={false};Runnable open=()->{
             if(opened[0])return;opened[0]=true;
             if(a.isFinishing())return;List<Voice> voices=engine.voices();
-            ArrayList<String> keys=new ArrayList<>(), labels=new ArrayList<>();keys.add("auto");labels.add("Automatic · best available offline voices");
+            LinkedHashMap<String,String> deviceLabels=new LinkedHashMap<>();
             Map<String,Integer> counts=new HashMap<>();
             for(Voice v:voices){
                 String accent=accent(v);int n=counts.getOrDefault(accent,0)+1;counts.put(accent,n);
                 String gender=a.getPreferences(0).getString("voiceGender:"+v.getName(),"Unlabelled");
                 String display=accent+" · "+gender+" · Voice "+n;
                 a.getPreferences(0).edit().putString("voiceLabel:"+v.getName(),display).apply();
-                keys.add(v.getName());labels.add(display+"\n"+(v.getQuality()>=Voice.QUALITY_HIGH?"High quality":"Standard quality")+" · Offline");
+                deviceLabels.put(v.getName(),"Device · "+display+"\n"+(v.getQuality()>=Voice.QUALITY_HIGH?"High quality":"Standard quality")+" · Offline");
             }
-            // Preserve previously chosen pitch profiles without pretending they are genders.
-            keys.add("lower");labels.add("Lower pitch · automatic");keys.add("higher");labels.add("Higher pitch · automatic");
-            if(engine.neural.available())for(int i=0;i<NeuralVoice.IDS.length;i++){keys.add(NeuralVoice.PREFIX+NeuralVoice.IDS[i]);labels.add("Studio · "+NeuralVoice.NAMES[i]);}
-            int[] index={Math.max(0,keys.indexOf(current))};
+            ArrayList<String> keys=orderedKeys(deviceLabels.keySet(),engine.neural.available(),current),labels=new ArrayList<>();
+            for(String key:keys){
+                if(NeuralVoice.isNeural(key))labels.add(NeuralVoice.label(key));
+                else if(key.equals("auto"))labels.add("Automatic · Studio HQ preferred");
+                else if(key.equals("lower"))labels.add("Device voice · lower pitch");
+                else if(key.equals("higher"))labels.add("Device voice · higher pitch");
+                else labels.add(deviceLabels.getOrDefault(key,"Previously selected · device voice unavailable"));
+            }
+            int[] index={keys.contains(current)?keys.indexOf(current):keys.indexOf("auto")};
             LinearLayout box=a.col();box.setPadding(a.d(18),a.d(10),a.d(18),a.d(10));
-            a.add(box,a.text("Listen to a sample of each voice. Studio voices are included and work entirely offline.",13,MainActivity.MUTED),-2);
+            a.add(box,a.text("Studio HQ voices are recommended and work offline. Device voices are also available if installed.",13,MainActivity.MUTED),-2);
             Spinner picker=new Spinner(a);picker.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,labels));picker.setSelection(index[0]);a.add(box,picker,64);
             Spinner gender=new Spinner(a);String[] genders={"Unlabelled","Female","Male","Other / neutral"};gender.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,genders));a.add(box,a.text("Voice label (confirm by listening)",13,MainActivity.MUTED),-2);a.add(box,gender,48);
 
@@ -53,9 +66,9 @@ final class VoicePicker {
                 playing[0]=true;previewButton[0].setText("■ Stop preview");previewStatus.setText("Playing sample · check media volume");
                 engine.preview(keys.get(index[0]),name,reset,message->{reset.run();previewStatus.setText(message);});
             });a.add(box,previewButton[0],-2);a.add(box,previewStatus,-2);
-            picker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,android.view.View v,int pos,long id){if(index[0]!=pos){engine.stop();reset.run();}index[0]=pos;String key=keys.get(pos);boolean real=pos>0&&pos<=voices.size();gender.setEnabled(real);gender.setSelection(Math.max(0,Arrays.asList(genders).indexOf(a.getPreferences(0).getString("voiceGender:"+key,"Unlabelled"))));}});
+            picker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,android.view.View v,int pos,long id){if(index[0]!=pos){engine.stop();reset.run();}index[0]=pos;String key=keys.get(pos);boolean real=deviceLabels.containsKey(key);gender.setEnabled(real);gender.setSelection(Math.max(0,Arrays.asList(genders).indexOf(a.getPreferences(0).getString("voiceGender:"+key,"Unlabelled"))));}});
             AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Voice for "+name).setView(box).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
-                String key=keys.get(index[0]);if(index[0]>0&&index[0]<=voices.size()){
+                String key=keys.get(index[0]);if(deviceLabels.containsKey(key)){
                     String old=a.getPreferences(0).getString("voiceLabel:"+key,"");
                     String g=genders[gender.getSelectedItemPosition()];
                     String l=old.replaceFirst(" · (Unlabelled|Female|Male|Other / neutral) · "," · "+g+" · ");
