@@ -60,17 +60,17 @@ public class MainActivity extends Activity {
         if(p!=null){setupProfile=p;try{preferences.putString("setupProfile",p.json().toString());}catch(Exception ex){toast("Could not save setup preferences.");}}
         if(first){
             String sampleId=getPreferences(0).getString("initialSetupSample","");
-            if(p!=null&&!sampleId.isEmpty())for(Script s:scripts)if(s.id.equals(sampleId)&&s.runs==0&&s.title.equals("Your first take")){s.text=p.sample();s.styles="[]";p.apply(s);s.progress=0;}
+            if(p!=null&&!sampleId.isEmpty())for(Script s:scripts)p.personaliseStarter(s,sampleId);
             preferences.putBoolean("setupComplete",true).remove("setupDraft").remove("setupDraftStep").remove("initialSetupSample");
         }
         preferences.apply();save();library();deliverLaunchIntent();
-        if(p!=null)toast("Your setup preferences are saved.");
+        if(p!=null)toast("New script defaults saved. Existing scripts keep their settings.");
     }
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);launchIntentHandled=false;if(!"onboarding".equals(screen)&&!"splash".equals(screen))deliverLaunchIntent();}
     void handleIntent(Intent i){if(i==null||!Intent.ACTION_SEND.equals(i.getAction()))return;CharSequence t=i.getCharSequenceExtra(Intent.EXTRA_TEXT);Uri uri=i.getParcelableExtra(Intent.EXTRA_STREAM);if(uri!=null){importFile(uri);return;}if(t!=null){String v=t.toString();if(v.trim().startsWith("https://")&&!v.trim().contains("\n")){linkDialog(v.trim());}else create("Shared script",v,"");}}
     @Override protected void onSaveInstanceState(Bundle b){saveEditor();save();if(current!=null)b.putString("script",current.id);b.putBoolean("launchIntentHandled",launchIntentHandled);if(onboarding!=null&&("onboarding".equals(screen)||testing())){onboarding.captureNames();try{b.putString("walkthrough",onboarding.profile.json().toString());b.putBoolean("firstSetup",onboarding.first);b.putInt("setupStep",onboarding.step);}catch(Exception ignored){}}b.putString("pendingPhotoScript",pendingPhotoScript);b.putString("pendingPhotoName",pendingPhotoName);super.onSaveInstanceState(b);}
     void load(){try{JSONArray a=new JSONArray(getPreferences(0).getString("scripts","[]"));for(int i=0;i<a.length();i++)scripts.add(Script.from(a.getJSONObject(i)));}catch(Exception ignored){}
-        if(!getPreferences(0).getBoolean("initialised",false)){Script s=new Script();s.title="Your first take";s.text="Welcome to Teleprompter.\n\nGreat presentations start with a clear message and a comfortable pace.\n\nTake a breath. Look towards the camera. Speak as if you are talking to one person.\n\nUse the controls to find your natural reading speed, and tap the screen to pause whenever you need to.\n\nYou are ready for your first take.";scripts.add(s);getPreferences(0).edit().putString("initialSetupSample",s.id).apply();save();}
+        if(!getPreferences(0).getBoolean("initialised",false)){Script s=Script.starter();scripts.add(s);getPreferences(0).edit().putString("initialSetupSample",s.id).apply();save();}
     }
     void save(){try{JSONArray a=new JSONArray();for(Script s:scripts)a.put(s.json());getPreferences(0).edit().putString("scripts",a.toString()).putBoolean("initialised",true).apply();}catch(Exception ex){toast("Could not save scripts");}}
     int d(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -92,12 +92,11 @@ public class MainActivity extends Activity {
     void library(){
         stopSession();saveEditor();save();base("library");current=null;
         LinearLayout bar=row();LinearLayout brand=col();TextView mark=text("POLYMORPHIC STUDIOS",10,MINT);mark.setLetterSpacing(.16f);add(brand,mark,-2);add(brand,heading("Teleprompter",30),-2);weighted(bar,brand);bar.addView(button("+ New script",true,this::newScript));add(root,bar,-2);
-        gap(root,12);LinearLayout section=row();TextView subtitle=text("Your scripts",19,INK);subtitle.setTypeface(Typeface.DEFAULT_BOLD);weighted(section,subtitle);section.addView(button("Setup",false,()->startSetup(false)));add(root,section,-2);gap(root,9);
+        gap(root,12);LinearLayout section=row();TextView subtitle=text("Your scripts",19,INK);subtitle.setTypeface(Typeface.DEFAULT_BOLD);weighted(section,subtitle);section.addView(button("New script defaults",false,()->startSetup(false)));add(root,section,-2);gap(root,9);
         EditText search=field("Search scripts",query,false);search.setSingleLine(true);add(root,search,52);gap(root,12);
         LinearLayout actions=row();weighted(actions,button("Import file",false,this::chooseFile));gap(actions,8);weighted(actions,button("Import link",false,()->linkDialog("")));add(root,actions,-2);
         gap(root,12);LinearLayout filters=row();String[] filterNames={"All scripts","Favourites","Rehearsed"};for(int i=0;i<filterNames.length;i++){final int f=i;if(i>0)gap(filters,6);weighted(filters,button(filterNames[i],libraryFilter==i,()->{libraryFilter=f;library();}));}add(root,filters,-2);gap(root,12);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);list=col();scroll.addView(list);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         refill();search.addTextChangedListener(watch(()->{query=search.getText().toString();refill();}));
-        LinearLayout nav=row();weighted(nav,button("Library",true,()->{libraryFilter=0;library();}));gap(nav,6);weighted(nav,button("Setup",false,()->startSetup(false)));add(root,nav,-2);
     }
     void refill(){if(list==null)return;list.removeAllViews();ArrayList<Script> sorted=new ArrayList<>(scripts);sorted.sort((a,b)->a.pinned!=b.pinned?(a.pinned?-1:1):Long.compare(b.modified,a.modified));String q=query.toLowerCase(Locale.ROOT);int shown=0;boolean grid=getResources().getConfiguration().screenWidthDp>=680;LinearLayout cardRow=null;
         for(Script s:sorted){if(libraryFilter==1&&!s.pinned||libraryFilter==2&&s.runs==0)continue;if(!s.title.toLowerCase(Locale.ROOT).contains(q)&&!s.text.toLowerCase(Locale.ROOT).contains(q))continue;shown++;
@@ -115,7 +114,7 @@ public class MainActivity extends Activity {
         if(!setupProfile.multi){create("Untitled script","","");return;}
         new AlertDialog.Builder(this).setTitle("New script").setItems(new String[]{"Use saved cast ("+setupProfile.names.size()+" speakers)","Blank script"},(d,i)->create("Untitled script",i==0?setupProfile.template():"","")).setNegativeButton("Cancel",null).show();
     }
-    void create(String title,String text,String source){Script s=new Script();s.title=title.length()>160?title.substring(0,160):title;s.text=text;s.source=source;setupProfile.apply(s);if(!source.isEmpty())LinkedRevision.accept(s,text);scripts.add(s);save();editor(s);}
+    void create(String title,String text,String source){Script s=setupProfile.newScript(title,text,source);scripts.add(s);save();editor(s);}
     void editor(Script s){
         stopSession();saveEditor();current=s;base("editor");
         LinearLayout top=row();top.addView(button("‹ Library",false,this::library));gap(top,8);weighted(top,heading("Script editor",24));top.addView(button("Save",true,()->{saveEditor();save();hideKeyboard();toast("Script saved");}));add(root,top,-2);gap(root,15);
@@ -126,7 +125,7 @@ public class MainActivity extends Activity {
         LinearLayout format=row();weighted(format,button("B  Format",false,this::formatDialog));gap(format,8);weighted(format,button("Cue",false,this::cueDialog));gap(format,8);weighted(format,button("Speaker",false,this::speakerDialog));add(root,format,-2);gap(root,8);root.addView(bodyEdit,new LinearLayout.LayoutParams(-1,0,1));gap(root,10);
         Runnable update=()->{RichText.editorTags(bodyEdit.getText());String value=bodyEdit.getText().toString();int n=Script.words(value);int speakers=new Dialogue(value).speakers.size();metrics.setText(n+" words  ·  "+Script.duration(Math.round(n*60.0/s.wpm))+" est."+(speakers>0?"  ·  "+speakers+" speakers":""));handler.removeCallbacks(autoSave);handler.postDelayed(autoSave,450);};
         bodyEdit.addTextChangedListener(watch(update));titleEdit.addTextChangedListener(watch(update));update.run();
-        add(root,metrics,26);LinearLayout tools=row();weighted(tools,button("Settings",false,()->{saveEditor();settings(s,()->editor(s));}));gap(tools,8);weighted(tools,button("▶ Start prompter",true,()->{saveEditor();hideKeyboard();openReader(s,false);}));add(root,tools,-2);
+        add(root,metrics,26);LinearLayout tools=row();weighted(tools,button("Script settings",false,()->{saveEditor();settings(s,()->editor(s));}));gap(tools,8);weighted(tools,button("▶ Start prompter",true,()->{saveEditor();hideKeyboard();openReader(s,false);}));add(root,tools,-2);
         LinearLayout more=row();weighted(more,button("Share",false,()->{saveEditor();share(s);}));gap(more,6);weighted(more,button("Record",false,()->{saveEditor();hideKeyboard();openReader(s,true);}));add(root,more,-2);
         root.setFocusableInTouchMode(true);root.requestFocus();
     }
@@ -146,8 +145,7 @@ public class MainActivity extends Activity {
         if(b<3)insertMarker("[CUE: "+names[b]+"]");else if(b==3)insertMarker("[PAUSE]");else if(b==4)insertMarker("[PAUSE:3]");else{EditText e=field("Cue text","",false);new AlertDialog.Builder(this).setTitle("Custom cue").setView(e).setNegativeButton("Cancel",null).setPositiveButton("Insert",(x,y)->{String v=Dialogue.safe(e.getText().toString().trim());if(!v.isEmpty())insertMarker("[CUE: "+v.substring(0,Math.min(100,v.length()))+"]");}).show();}
     }).show();}
     void speakerDialog(){
-        saveEditor();ArrayList<String> list=current.cast();
-        if(list.isEmpty()&&setupProfile.multi)for(int i=0;i<setupProfile.names.size();i++)list.add(setupProfile.name(i));
+        saveEditor();ArrayList<String> list=current.speakerSuggestions();
         if(list.isEmpty()){customSpeaker();return;}
         list.add("Add a different speaker…");
         new AlertDialog.Builder(this).setTitle("Insert a speaker").setItems(list.toArray(new String[0]),(d,i)->{if(i<list.size()-1)insertMarker("[SPEAKER: "+list.get(i)+"]");else customSpeaker();}).setNegativeButton("Cancel",null).show();
@@ -159,7 +157,7 @@ public class MainActivity extends Activity {
     }
     void customSpeaker(){
         EditText e=field("Speaker name","",false);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(40)});
-        new AlertDialog.Builder(this).setTitle("Insert speaker").setMessage("Label dialogue with a speaker. You can also import scripts using Name: dialogue. Choose who reads aloud in Prompt settings.").setView(e).setNegativeButton("Cancel",null).setPositiveButton("Insert",(x,y)->{String v=Dialogue.safe(e.getText().toString().trim());if(!v.isEmpty())insertMarker("[SPEAKER: "+v+"]");}).show();
+        new AlertDialog.Builder(this).setTitle("Insert speaker").setMessage("Label dialogue with a speaker. You can also import scripts using Name: dialogue. Choose who reads aloud in Script settings.").setView(e).setNegativeButton("Cancel",null).setPositiveButton("Insert",(x,y)->{String v=Dialogue.safe(e.getText().toString().trim());if(!v.isEmpty())insertMarker("[SPEAKER: "+v+"]");}).show();
     }
     void hideKeyboard(){View v=getCurrentFocus();if(v!=null)((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(v.getWindowToken(),0);}
     void scriptMenu(Script s){String[] items={s.pinned?"Remove from favourites":"Add to favourites","Duplicate","Share text","Export TXT","Re-import linked document","Delete"};new AlertDialog.Builder(this).setTitle(s.title).setItems(items,(dialog,i)->{switch(i){case 0:s.pinned=!s.pinned;save();refill();break;case 1:try{Script copy=Script.from(s.json());copy.id=UUID.randomUUID().toString();copy.title+=" (copy)";copy.progress=0;copy.runs=0;copy.modified=System.currentTimeMillis();scripts.add(copy);save();refill();}catch(Exception ignored){}break;case 2:share(s);break;case 3:export(s);break;case 4:if(s.source.isEmpty())toast("This script has no document link.");else checkLinked(s,()->editor(s),true);break;case 5:new AlertDialog.Builder(this).setTitle("Delete script?").setMessage(s.title).setNegativeButton("Cancel",null).setPositiveButton("Delete",(a,b)->{scripts.remove(s);save();refill();}).show();}}).show();}
@@ -224,6 +222,7 @@ public class MainActivity extends Activity {
     void settings(Script s,Runnable after){
         if(prompt!=null)stopSession();hideKeyboard();
         LinearLayout panel=col();panel.setPadding(d(14),d(6),d(14),d(8));
+        add(panel,text("Changes apply only to this script.",13,MUTED),-2);gap(panel,8);
         LinearLayout tabs=row();add(panel,tabs,-2);gap(panel,8);
         ScrollView scroll=new ScrollView(this);LinearLayout box=col();box.setPadding(d(4),d(4),d(4),d(12));scroll.addView(box);
         panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -281,14 +280,14 @@ public class MainActivity extends Activity {
             }
         };
         render[0].run();
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Prompt settings").setView(panel).setPositiveButton("Apply settings",null).create();
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Script settings").setView(panel).setPositiveButton("Done",null).create();
         dialog.setOnDismissListener(x->{photoRefresh=null;if(partnerVoice!=null)partnerVoice.stop();save();after.run();});dialog.show();
         if(dialog.getWindow()!=null)dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-d(18),d(680)),Math.min(getResources().getDisplayMetrics().heightPixels-d(72),d(680)));
     }
     Script setupTest;
     boolean testing(){return setupTest!=null&&current==setupTest&&onboarding!=null;}
     void testSetup(){
-        if(onboarding==null)return;setupTest=new Script();setupTest.title="Quick setup test";setupTest.text=onboarding.profile.quickSample();onboarding.profile.apply(setupTest);reader(setupTest,false);
+        if(onboarding==null)return;setupTest=onboarding.profile.quickTestScript();reader(setupTest,false);
     }
     void returnToSetup(){
         stopSession();setupTest=null;current=null;if(onboarding!=null)onboarding.show();else library();
@@ -309,18 +308,33 @@ public class MainActivity extends Activity {
         LinearLayout extra=row();
         if(testing()){weighted(extra,button("End test",true,this::returnToSetup));}else if(record){recordStatus=button("Start recording",true,this::toggleRecord);weighted(extra,recordStatus);}else{weighted(extra,button("Float widget",false,()->{if(prompt!=null)prompt.pause();checkLinked(s,()->floating(s),false);}));gap(extra,6);weighted(extra,button("Record",false,()->openReader(s,true)));}
         gap(extra,6);weighted(extra,button("Full screen",false,this::toggleImmersive));add(readerControls,extra,-2);
-        if(!record&&!testing()&&partner().neural.available()&&prompt.tokens.cues.stream().anyMatch(c->c.seconds==-2)){gap(readerControls,5);add(readerControls,button("Prepare Studio voice audio",false,()->prepareStudio(s)),-2);}
+        if(!record&&!testing()&&!StudioDialogue.parts(s,prompt.tokens).isEmpty()){gap(readerControls,5);add(readerControls,button("Prepare Studio dialogue",false,()->prepareStudio(s)),-2);}
         if(prompt.tokens.words.isEmpty()){prompt.wordFollow=false;prompt.audible=true;}
         if(record&&s.speechMode==1)prompt.audible=false;
         if(s.speechMode>0&&!record&&!prompt.tokens.words.isEmpty()){if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},33);}else startVoice();}
         updateReader();
     }
+    ProgressDialog studioPreparation;
+    void cancelStudioPreparation(){
+        if(studioPreparation==null)return;
+        ProgressDialog dialog=studioPreparation;studioPreparation=null;
+        if(partnerVoice!=null)partnerVoice.neural.stop();dialog.dismiss();
+    }
     void prepareStudio(Script s){
-        if(prompt==null)return;prompt.pause();ArrayList<String[]> parts=new ArrayList<>();
-        for(ScriptTokens.Cue cue:prompt.tokens.cues){if(cue.seconds!=-2)continue;int split=cue.label.indexOf('|');if(split<0)continue;String name=cue.label.substring(0,split),key=NeuralVoice.choiceFor(voiceChoice(s,name),name);if(NeuralVoice.isNeural(key))parts.add(new String[]{cue.label.substring(split+1),key});}
-        if(parts.isEmpty()){toast("No Studio voice lines are assigned.");return;}
-        ProgressDialog progress=new ProgressDialog(this);progress.setTitle("Preparing offline dialogue");progress.setMessage("Generating and caching voice audio…");progress.setCancelable(true);progress.setOnCancelListener(d->partner().neural.stop());progress.show();
-        partner().neural.prepare(parts,progress::setMessage,result->{if(!isFinishing()){progress.dismiss();toast(result);}});
+        if(prompt==null||current!=s)return;
+        ArrayList<String[]> parts=StudioDialogue.parts(s,prompt.tokens);
+        if(parts.isEmpty()){toast("No Studio dialogue is assigned to the app.");return;}
+        prompt.pause();
+        new AlertDialog.Builder(this).setTitle("Prepare Studio dialogue?").setMessage(
+            "Generate audio for "+parts.size()+" app-spoken "+(parts.size()==1?"passage":"passages")+" before you rehearse, so voices can respond more quickly. This is optional. Audio stays on your device and can be reused while cached. Your script and settings stay unchanged. Unrecognised words may use a device voice.").setNegativeButton("Not now",null).setPositiveButton("Prepare",(d,w)->{
+            if(prompt==null||current!=s)return;
+            ProgressDialog progress=new ProgressDialog(this);studioPreparation=progress;
+            progress.setTitle("Preparing Studio dialogue");progress.setMessage("Generating and saving audio on this device…");progress.setCancelable(true);
+            progress.setOnCancelListener(x->cancelStudioPreparation());progress.show();
+            partner().neural.prepare(parts,message->{if(studioPreparation==progress)progress.setMessage(message);},result->{
+                if(studioPreparation==progress&&!isFinishing()&&!isDestroyed()){studioPreparation=null;progress.dismiss();toast(result);}
+            });
+        }).show();
     }
     void toggleImmersive(){
         immersive=!immersive;
@@ -339,7 +353,7 @@ public class MainActivity extends Activity {
         if(prompt.finished&&!runLogged){runLogged=true;if(testing()){toast("Test complete. Return to setup to adjust or finish.");}else{current.runs++;current.lastSeconds=prompt.elapsed/1000;save();}}if(prompt.playing&&current.progress<.05f)runLogged=false;}
     void startVoice(){if(prompt==null||cameraMode||current==null||prompt.tokens.words.isEmpty())return;if(current.speechMode==2){startOffline();return;}if(voice!=null)voice.stop();voice=new VoiceGate();if(!voice.start(this)){voice=null;toast("Microphone unavailable; using normal pacing.");return;}handler.removeCallbacks(voicePoll);handler.post(voicePoll);}
     PartnerVoice partner(){if(partnerVoice==null)partnerVoice=new PartnerVoice(this);return partnerVoice;}
-    String voiceChoice(Script s,String name){try{return new JSONObject(s.partnerVoices).optString(name,"auto");}catch(Exception e){return "auto";}}
+    String voiceChoice(Script s,String name){return s.voiceChoice(name);}
     void choosePartnerVoice(Script s,String name,Runnable refresh){
         VoicePicker.choose(this,name,voiceChoice(s,name),key->{try{JSONObject o=new JSONObject(s.partnerVoices);o.put(name,key);s.partnerVoices=o.toString();save();refresh.run();}catch(Exception e){toast("Could not save voice choice");}});
     }
@@ -365,7 +379,7 @@ public class MainActivity extends Activity {
     }
     void stopOffline(){speechListening=false;if(offline!=null){offline.close();offline=null;}matcher=null;speechRevision=-1;speechState="";speechError=false;}
     final Runnable voicePoll=new Runnable(){public void run(){if(prompt!=null&&(voice!=null||recordedAudio!=null)){if(current.speechMode==1)prompt.audible=recordedAudio!=null?recordedAudio.speaking:voice.speaking;if(recordedAudio!=null&&recordedAudio.failed){toast("Microphone capture stopped; ending this take.");finishRecording();return;}handler.postDelayed(this,80);}}};
-    void stopSession(){if(partnerVoice!=null)partnerVoice.stop();stopOffline();if(prompt!=null){prompt.pause();if(current!=null)current.progress=prompt.progress();prompt=null;wasPlaying=false;save();}handler.removeCallbacks(voicePoll);if(voice!=null){voice.stop();voice=null;}releaseCamera();}
+    void stopSession(){cancelStudioPreparation();if(partnerVoice!=null)partnerVoice.stop();stopOffline();if(prompt!=null){prompt.pause();if(current!=null)current.progress=prompt.progress();prompt=null;wasPlaying=false;save();}handler.removeCallbacks(voicePoll);if(voice!=null){voice.stop();voice=null;}releaseCamera();}
     void floating(Script s){if(s.text.trim().isEmpty()){toast("Add a script first.");return;}if(!Settings.canDrawOverlays(this)){current=s;startActivityForResult(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())),13);return;}if(prompt!=null)prompt.pause();Intent i=new Intent(this,FloatingPrompt.class);try{i.putExtra("script",s.json().toString());if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);toast("Floating prompt opened. Switch to your camera or streaming app.");}catch(Exception e){toast("Could not open floating prompt");}}
     void startCamera(Script s){if(s.text.trim().isEmpty()){toast("Add some script text first.");return;}current=s;if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED||checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA,Manifest.permission.RECORD_AUDIO},32);return;}reader(s,true);}
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==32&&current!=null){if(checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)reader(current,true);else toast("Camera and microphone permissions are required for recording.");}if(r==33){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)startVoice();else {if(prompt!=null)prompt.wordFollow=false;toast("Microphone denied; using normal pacing.");}}}
@@ -395,7 +409,7 @@ public class MainActivity extends Activity {
     void releaseCamera(){if(recording)finishRecording();if(recorder!=null){try{recorder.release();}catch(Exception ignored){}recorder=null;}if(camera!=null){try{camera.stopPreview();camera.release();}catch(Exception ignored){}camera=null;}}
     @Override public boolean dispatchKeyEvent(KeyEvent e){if("reader".equals(screen)&&prompt!=null){int k=e.getKeyCode();if(k==KeyEvent.KEYCODE_SPACE||k==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE||k==KeyEvent.KEYCODE_ENTER||k==KeyEvent.KEYCODE_DPAD_CENTER||k==KeyEvent.KEYCODE_VOLUME_UP||k==KeyEvent.KEYCODE_VOLUME_DOWN||k==KeyEvent.KEYCODE_DPAD_UP||k==KeyEvent.KEYCODE_DPAD_DOWN||k==KeyEvent.KEYCODE_DPAD_LEFT||k==KeyEvent.KEYCODE_DPAD_RIGHT||k==KeyEvent.KEYCODE_PAGE_UP||k==KeyEvent.KEYCODE_PAGE_DOWN){if(e.getAction()==KeyEvent.ACTION_DOWN){if(k==KeyEvent.KEYCODE_VOLUME_UP||k==KeyEvent.KEYCODE_DPAD_RIGHT)adjust(10);else if(k==KeyEvent.KEYCODE_VOLUME_DOWN||k==KeyEvent.KEYCODE_DPAD_LEFT)adjust(-10);else if(k==KeyEvent.KEYCODE_DPAD_UP||k==KeyEvent.KEYCODE_PAGE_UP)prompt.step(-1);else if(k==KeyEvent.KEYCODE_DPAD_DOWN||k==KeyEvent.KEYCODE_PAGE_DOWN)prompt.step(1);else if(e.getRepeatCount()==0)toggle();}return true;}}return super.dispatchKeyEvent(e);}
     @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);if("reader".equals(screen)&&prompt!=null&&!recording){boolean wasPlaying=prompt.playing;long elapsed=prompt.elapsed;boolean wasFull=immersive;reader(current,cameraMode);prompt.elapsed=elapsed;if(wasFull)toggleImmersive();if(wasPlaying){prompt.playing=true;prompt.countdownEnd=0;prompt.invalidate();}}else if("library".equals(screen))refill();else if("onboarding".equals(screen)&&onboarding!=null){onboarding.captureNames();onboarding.show();}}
-    @Override protected void onPause(){super.onPause();if(onboarding!=null&&"onboarding".equals(screen))onboarding.storeDraft();if(partnerVoice!=null)partnerVoice.stop();stopOffline();saveEditor();if(prompt!=null)prompt.pause();if(voice!=null){voice.stop();voice=null;handler.removeCallbacks(voicePoll);}if(cameraMode)releaseCamera();save();}
+    @Override protected void onPause(){super.onPause();cancelStudioPreparation();if(onboarding!=null&&"onboarding".equals(screen))onboarding.storeDraft();if(partnerVoice!=null)partnerVoice.stop();stopOffline();saveEditor();if(prompt!=null)prompt.pause();if(voice!=null){voice.stop();voice=null;handler.removeCallbacks(voicePoll);}if(cameraMode)releaseCamera();save();}
     @Override protected void onResume(){super.onResume();if(prompt!=null&&current!=null&&current.speechMode>0&&!cameraMode&&voice==null&&offline==null&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)startVoice();if(cameraMode&&prompt!=null&&camera==null&&cameraHolder!=null&&cameraHolder.getSurface().isValid())openCamera(cameraHolder);}
     @Override public void onBackPressed(){if("onboarding".equals(screen)&&onboarding!=null){onboarding.back();return;}if("reader".equals(screen)){if(testing())returnToSetup();else editor(current);}else if("editor".equals(screen)){library();}else super.onBackPressed();}
     @Override protected void onDestroy(){stopSession();if(partnerVoice!=null){partnerVoice.close();partnerVoice=null;}handler.removeCallbacksAndMessages(null);io.shutdown();super.onDestroy();}

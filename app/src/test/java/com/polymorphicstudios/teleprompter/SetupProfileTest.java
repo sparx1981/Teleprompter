@@ -57,4 +57,35 @@ public class SetupProfileTest {
         Script s=new Script();String id=s.id;s.title="Existing text";s.text="This is the text.";s.progress=.5f;s.runs=3;new SetupProfile().apply(s);
         assertEquals(id,s.id);assertEquals("Existing text",s.title);assertEquals("This is the text.",s.text);assertEquals(.5f,s.progress,0);assertEquals(3,s.runs);
     }
+    @Test public void defaultsAndScriptSettingsAreIndependentAcrossRestart()throws Exception{
+        SetupProfile original=new SetupProfile();original.multi=true;original.names.set(0,"Alex");original.names.set(1,"Taylor");original.voices.set(1,"lower");original.wpm=145;original.size=44;original.spokenMode=SpokenParts.SPECIFIC;original.spokenExclusions=SpokenParts.set("[]","Alex",false);
+        Script existing=original.newScript("Existing","Alex: Hello.\nTaylor: Good morning.","https://example.com/script");
+        existing.runs=4;existing.progress=.3f;existing.wpm=230;existing.size=60;existing.mirror=true;existing.speakerColors=3;existing.loop=true;
+        String saved=existing.json().toString();
+        SetupProfile changed=SetupProfile.from(original.json().toString());changed.names.set(0,"Morgan");changed.names.set(1,"Riley");changed.wpm=170;changed.size=28;changed.spokenMode=SpokenParts.NONE;
+        Script created=changed.newScript("New","Morgan: Welcome.\nRiley: Hello.","");
+        Script imported=changed.newScript("Imported","Document text","https://example.com/new");
+        Script copy=Script.from(new JSONObject(saved));
+        assertEquals(230,copy.wpm);assertEquals(60,copy.size);assertTrue(copy.mirror);assertTrue(copy.loop);assertEquals(4,copy.runs);assertEquals(.3f,copy.progress,0);assertEquals("lower",copy.voiceChoice("taylor"));assertEquals(saved,existing.json().toString());
+        assertEquals(170,created.wpm);assertEquals(28,created.size);assertEquals(170,imported.wpm);assertFalse(imported.remoteHash.isEmpty());assertEquals(145,original.wpm);
+        created.wpm=255;assertEquals(170,changed.wpm);
+    }
+    @Test public void blankScriptKeepsOriginalCastSuggestions()throws Exception{
+        SetupProfile p=new SetupProfile();p.multi=true;p.names.set(0,"Alex");p.names.set(1,"Taylor");
+        Script blank=p.newScript("Blank","","");p.names.set(0,"Morgan");p.names.set(1,"Riley");
+        Script restored=Script.from(blank.json());
+        assertTrue(restored.cast().isEmpty());assertTrue(restored.speakerSuggestions().contains("Alex"));assertTrue(restored.speakerSuggestions().contains("Taylor"));assertFalse(restored.speakerSuggestions().contains("Morgan"));
+    }
+    @Test public void onlyUntouchedFirstRunStarterCanBePersonalised(){
+        SetupProfile p=new SetupProfile();p.wpm=180;
+        Script changed=Script.starter();changed.wpm=250;assertFalse(p.personaliseStarter(changed,changed.id));assertEquals(250,changed.wpm);
+        Script edited=Script.starter();edited.text="My actual script.";assertFalse(p.personaliseStarter(edited,edited.id));assertEquals("My actual script.",edited.text);
+        Script starter=Script.starter();assertFalse(p.personaliseStarter(starter,"another-id"));
+        assertTrue(p.personaliseStarter(starter,starter.id));assertEquals(180,starter.wpm);
+    }
+    @Test public void quickTestIsIndependentOfDefaultProfile(){
+        SetupProfile p=new SetupProfile();p.wpm=160;p.size=46;Script test=p.quickTestScript();
+        test.wpm=250;test.progress=.9f;test.runs=8;assertEquals(160,p.wpm);assertEquals(46,p.size);
+        Script next=p.newScript("Next","","");assertEquals(160,next.wpm);assertEquals(0,next.runs);assertEquals(0,next.progress,0);
+    }
 }

@@ -34,6 +34,30 @@ final class Script {
         s.pinned=o.optBoolean("pinned"); s.voice=o.optBoolean("voice"); s.progress=Math.max(0,Math.min(1,(float)o.optDouble("progress",0)));
         s.runs=o.optInt("runs"); s.lastSeconds=o.optLong("lastSeconds"); return s;
     }
+    static final String STARTER_TITLE="Your first take";
+    static final String STARTER_TEXT="Welcome to Teleprompter.\n\nGreat presentations start with a clear message and a comfortable pace.\n\nTake a breath. Look towards the camera. Speak as if you are talking to one person.\n\nUse the controls to find your natural reading speed, and tap the screen to pause whenever you need to.\n\nYou are ready for your first take.";
+    static Script starter(){Script s=new Script();s.title=STARTER_TITLE;s.text=STARTER_TEXT;return s;}
+    boolean isUntouchedStarter(String starterId){
+        if(starterId==null||starterId.isEmpty()||!id.equals(starterId))return false;
+        try{
+            JSONObject actual=json(),expected=starter().json();
+            java.util.Iterator<String> keys=expected.keys();
+            while(keys.hasNext()){String key=keys.next();if(key.equals("id")||key.equals("modified"))continue;if(!java.util.Objects.equals(actual.opt(key),expected.opt(key)))return false;}
+            return true;
+        }catch(Exception e){return false;}
+    }
+    java.util.ArrayList<String> speakerSuggestions(){
+        java.util.ArrayList<String> result=cast();
+        if(!result.isEmpty())return result;
+        // SetupProfile copies the original cast voice mapping into each new script.
+        // Never consult the current app defaults when editing an existing script.
+        try{java.util.Iterator<String> keys=new JSONObject(partnerVoices).keys();while(keys.hasNext()){String name=keys.next();if(!name.isEmpty()&&!result.stream().anyMatch(n->n.equalsIgnoreCase(name)))result.add(name);}}catch(Exception ignored){}
+        return result;
+    }
+    String voiceChoice(String name){
+        try{JSONObject voices=new JSONObject(partnerVoices);if(voices.has(name))return voices.optString(name,"auto");java.util.Iterator<String> keys=voices.keys();while(keys.hasNext()){String key=keys.next();if(key.equalsIgnoreCase(name))return voices.optString(key,"auto");}}catch(Exception ignored){}
+        return "auto";
+    }
     java.util.ArrayList<String> cast(){
         java.util.ArrayList<String> result=new java.util.ArrayList<>(new Dialogue(text).speakers);
         try{org.json.JSONArray a=new org.json.JSONArray(extraSpeakers);for(int i=0;i<a.length();i++){String name=a.optString(i);if(!name.isEmpty()&&!result.stream().anyMatch(x->x.equalsIgnoreCase(name)))result.add(name);}}catch(Exception ignored){}

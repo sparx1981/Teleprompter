@@ -52,6 +52,16 @@ final class SetupProfile {
         }catch(Exception ignored){}
         return p;
     }
+    Script newScript(String title,String text,String source){
+        Script s=new Script();s.title=title.length()>160?title.substring(0,160):title;s.text=text;s.source=source;apply(s);
+        if(!source.isEmpty())LinkedRevision.accept(s,text);
+        return s;
+    }
+    Script quickTestScript(){return newScript("Quick setup test",quickSample(),"");}
+    boolean personaliseStarter(Script s,String id){
+        if(!s.isUntouchedStarter(id))return false;
+        s.text=sample();s.styles="[]";apply(s);return true;
+    }
     void apply(Script s){
         s.speechMode=speechMode;s.voice=speechMode==1;s.wpm=wpm;s.size=size;s.countdown=countdown;s.mirror=mirror;s.center=center;s.color=color;
         s.spokenMode=multi?spokenMode:SpokenParts.NONE;s.spokenExclusions=spokenExclusions;

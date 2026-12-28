@@ -11,7 +11,7 @@ import android.widget.*;
 import java.util.*;
 import java.util.function.IntConsumer;
 
-/** Branching setup wizard; drafts are local and never modify saved scripts until confirmed. */
+/** Branching setup wizard; drafts are local and sets new-script defaults; existing scripts keep their own settings. */
 final class Onboarding {
     private final MainActivity a;
     final SetupProfile profile;
@@ -41,7 +41,7 @@ final class Onboarding {
     }
     void exit(){
         if(a.partnerVoice!=null)a.partnerVoice.stop();
-        if(first)new AlertDialog.Builder(a).setTitle("Skip setup?").setMessage("You can run the walkthrough later from Setup in the script library.").setNegativeButton("Keep setting up",null).setPositiveButton("Skip",(d,w)->a.completeSetup(null,true)).show();
+        if(first)new AlertDialog.Builder(a).setTitle("Skip setup?").setMessage("You can change your new-script defaults later from the library.").setNegativeButton("Keep setting up",null).setPositiveButton("Skip",(d,w)->a.completeSetup(null,true)).show();
         else new AlertDialog.Builder(a).setTitle("Discard changes?").setMessage("Your current defaults and scripts will stay unchanged.").setNegativeButton("Keep editing",null).setPositiveButton("Discard",(d,w)->a.completeSetup(null,false)).show();
     }
     void finish(){
@@ -70,8 +70,8 @@ final class Onboarding {
         switch(step){case 0:primary();break;case 1:cast();break;case 2:partner();break;case 3:pacing();break;case 4:display();break;default:review();}
         LinearLayout nav=a.row();
         if(step!=0){a.weighted(nav,a.button("Back",false,this::back));a.gap(nav,10);}
-        continueButton=a.button(step==5?"Finish setup":"Continue",true,this::next);a.weighted(nav,continueButton);a.add(frame,nav,-2);
-        a.gap(frame,6);TextView hint=a.text("You can change these defaults at any time.",11,MainActivity.MUTED);hint.setGravity(Gravity.CENTER);a.add(frame,hint,22);
+        continueButton=a.button(step==5?(first?"Finish setup":"Save defaults"):"Continue",true,this::next);a.weighted(nav,continueButton);a.add(frame,nav,-2);
+        a.gap(frame,6);TextView hint=a.text("Defaults for new scripts · adjustable per script",11,MainActivity.MUTED);hint.setGravity(Gravity.CENTER);a.add(frame,hint,22);
         frame.setFocusableInTouchMode(true);frame.requestFocus();
         rendering=false;
     }
@@ -89,10 +89,10 @@ final class Onboarding {
         a.add(parent,card,-2);a.gap(parent,10);return card;
     }
     void primary(){
-        heading("How will you use Teleprompter?","We'll tailor your prompting experience around your main use case.");
+        heading(first?"How will you use Teleprompter?":"New script defaults","Choose your usual setup. These settings are copied into new and imported scripts, and can be customised separately in each script’s settings. Changing defaults does not change existing scripts.");
         card(body,"Solo speaker","Presentations, speeches, videos or practising by yourself.",!profile.multi,()->{profile.multi=false;show();});
         card(body,"Multiple speakers","Shared presentations, interviews, dialogue or actors rehearsing lines.",profile.multi,()->{profile.multi=true;show();});
-        a.gap(body,8);a.add(body,a.text("You can still create both types of script later. This just sets your starting preferences.",13,MainActivity.MUTED),-2);
+        a.gap(body,8);a.add(body,a.text("You can create both types of script at any time.",13,MainActivity.MUTED),-2);
     }
     void cast(){
         heading("Who's speaking?","Include yourself in the number of presenters or characters. Give each person a name so you can identify their lines.");
@@ -125,7 +125,7 @@ final class Onboarding {
             if(!SpokenParts.speaks(profile.spokenMode,profile.spokenExclusions,name)){a.add(body,a.text(name+" · read by a person",13,MainActivity.MUTED),-2);continue;}
             LinearLayout r=a.row();LinearLayout info=a.col();a.add(info,a.heading(name,16),-2);a.add(info,a.text(VoicePicker.label(a,profile.voices.get(i)),12,MainActivity.MUTED),-2);a.weighted(r,info);r.addView(a.button("Choose voice",false,()->VoicePicker.choose(a,name,profile.voices.get(index),key->{profile.voices.set(index,key);storeDraft();refreshAtCurrentScroll();})));a.add(body,r,-2);a.gap(body,9);
         }
-        a.add(body,a.text("Studio voices are included and work offline. Camera and floating mode display human-readable lines instead of playing voices.",13,MainActivity.MUTED),-2);
+        a.add(body,a.text("Studio voices work offline. In the reader, Prepare Studio dialogue can generate app-spoken audio in advance for quicker playback. It is optional. Camera and floating mode display human-readable lines instead.",13,MainActivity.MUTED),-2);
     }
     void noVoices(){new AlertDialog.Builder(a).setTitle("No offline English voices found").setMessage("Install an offline English voice pack in Android text-to-speech settings. You can continue setup and select voices later.").setNegativeButton("Continue setup",null).setPositiveButton("Open settings",(d,w)->{try{a.startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(Exception e){a.startActivity(new Intent(Settings.ACTION_SETTINGS));}}).show();}
     void pacing(){
@@ -151,14 +151,14 @@ final class Onboarding {
         for(String label:SetupProfile.THEMES){RadioButton r=new RadioButton(a);r.setId(View.generateViewId());r.setText(label);r.setTextColor(MainActivity.INK);themes.addView(r);}themes.check(themes.getChildAt(profile.color).getId());themes.setOnCheckedChangeListener((g,id)->{profile.color=g.indexOfChild(g.findViewById(id));preview.setBackground(a.shape(profile.color==2?0xfff7f4eb:0xff080a0d,13));sample.setTextColor(profile.color==2?0xff171b20:profile.color==1?0xffffe0a0:MainActivity.INK);});a.add(body,themes,-2);
     }
     void review(){
-        heading("Try your settings","Run a short rehearsal with your actual pace, reading guide, microphone and selected voices. Return here if anything needs changing, or finish setup without testing.");
+        heading("Try your settings","Try your pace, reading guide, microphone and voices on a temporary test script. You can return to adjust these defaults or skip the test.");
         a.add(body,a.button("▶ Start quick test",true,a::testSetup),52);a.gap(body,16);
-        a.add(body,a.text("Your defaults apply to new scripts. Existing scripts are unchanged.",13,MainActivity.MUTED),-2);a.gap(body,10);
+        a.add(body,a.text("These defaults apply to new and imported scripts. Each script can be customised independently. Existing scripts, their text and progress stay unchanged.",13,MainActivity.MUTED),-2);a.gap(body,10);
         summary("Primary use",profile.multi?"Multiple speakers":"Solo speaker",0);
         if(profile.multi){summary("Cast",profile.names.size()+" speakers",1);summary("Who reads aloud?",profile.spokenMode<0?SetupProfile.PLAYBACK[profile.playback]:SpokenParts.LABELS[profile.spokenMode],2);if(profile.spokenMode==SpokenParts.NONE)summary("Human lines",profile.roleName(),2);else for(int i=0;i<profile.names.size();i++)summary(profile.name(i),SpokenParts.speaks(profile.spokenMode,profile.spokenExclusions,profile.name(i))?VoicePicker.label(a,profile.voices.get(i)):"Read by a person",2);}
         summary("Pacing",SetupProfile.PACE[profile.speechMode]+" · "+profile.wpm+" WPM",3);
         summary("Display",profile.size+" sp · "+profile.countdown+"s countdown · "+SetupProfile.THEMES[profile.color]+(profile.mirror?" · Mirrored":""),4);
-        a.gap(body,12);a.add(body,a.text("You'll find Setup in the script library. Script-specific options are always available in Prompt settings.",13,MainActivity.MUTED),-2);
+        a.gap(body,12);a.add(body,a.text("Change defaults from New script defaults in the library. To change one script, open it and use Script settings.",13,MainActivity.MUTED),-2);
     }
     void summary(String title,String value,int target){
         LinearLayout line=a.row();line.setBackground(a.outlined(MainActivity.PANEL));line.setPadding(a.d(14),a.d(12),a.d(10),a.d(12));LinearLayout t=a.col();a.add(t,a.text(title,12,MainActivity.MUTED),-2);a.gap(t,4);a.add(t,a.heading(value,15),-2);a.weighted(line,t);line.addView(a.button("Edit",false,()->{step=target;show();}));a.add(body,line,-2);a.gap(body,8);
