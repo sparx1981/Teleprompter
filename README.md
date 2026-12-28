@@ -83,3 +83,12 @@ Script settings are now a full-screen category experience on phones, with persis
 - The 200 MB ARM64 APK target remains unchanged, with the same bundled speech and Studio assets. Voice-follow uses the existing English offline model. No cloud API, billing or payment flow has been introduced.
 
 Native physical-device testing is still required: compact and expanded Android windows, large fonts, TalkBack, microphone permission and recognition, recording contrast, photo previews and remote buttons.
+
+## 1.5.7 — Rehearsal insights, memorisation and shared scripts
+
+- **Rehearsal insights** (script menu or rehearsal summary) saves up to 30 local sessions per script. Review active reader time, progress, completed passes, manual pauses, cue time and, when available, distinct recognised script words and matched words per minute including pauses. Scrolled text is not proof of speech; these are observations, not pronunciation or delivery grades. Sessions identify the script revision used.
+- **Memorise** (script menu or editor's reading choices) hides 25%, 50% or 100% of human-spoken words with a Reveal/Hide control. Speaker labels and app-spoken partner dialogue remain visible. It starts at the beginning and does not overwrite the normal presentation or rehearsal position.
+- **Document sync** (script menu or Import file → Open shared TXT) optionally links a UTF-8 or BOM-marked UTF-16 plain-text document via Android's document picker. Open a shared file from a compatible cloud provider or create one and link it. Check for changes manually or before reading; publish explicitly. Simultaneous changes are flagged, and replacing local or shared text preserves a local revision backup. Offline reading continues with the saved copy. Cloud propagation and cross-device availability depend on the provider; each device links the same document independently. Public web/Google Docs imports remain read-only linked snapshots, not native Google Docs editing.
+- No account, API key, cloud speech service or new model download is required for rehearsal or memorisation. Shared file access requires the user's chosen provider and its permissions.
+
+Validation: 84 JVM tests passed, including new metrics, masking, revision and conflict-handling tests. ARM64 debug APK signed and verified, 188,827,577 bytes; the bundled offline speech and Studio voices remain. Physical device and cloud-provider integration tests are still needed.

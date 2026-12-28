@@ -18,7 +18,10 @@ final class PromptView extends View {
     boolean readOnly=false; boolean playing=false, dragged=false, audible=true, finished=false, transparent=false, wordFollow=false, ready=true;
     String activeCue="";
     final java.util.Map<String,Bitmap> speakerPhotos=new java.util.HashMap<>();
-    Runnable changed; java.util.function.Consumer<String> partnerLine;
+    int memoryPercent;boolean memoryRevealed;RehearsalMetrics metrics;
+    void memory(int percent){memoryPercent=percent;memoryRevealed=false;}
+    void revealMemory(){if(memoryPercent<=0)return;memoryRevealed=!memoryRevealed;if(memoryRevealed&&metrics!=null)metrics.hints++;invalidate();sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);}
+    Runnable changed,restartRequested; java.util.function.Consumer<String> partnerLine;
     PromptView(Context c,Script script){super(c);s=script;tokens=new ScriptTokens(s.text);initial=s.progress;wordFollow=s.speechMode==2;if(s.showSpeakerPhotos)for(SpeakerColors.Range range:s.speakerRanges)if(!speakerPhotos.containsKey(range.speaker)){Bitmap image=SpeakerPhotos.read(c,s,range.speaker);speakerPhotos.put(range.speaker,image);}setFocusable(true);setClickable(true);setContentDescription("Teleprompter. Tap to play or pause, drag to scroll.");}
     void previewOnly(){readOnly=true;setClickable(false);setFocusable(true);setEnabled(false);setContentDescription("Reading preview");}
     float dp(float n){return n*getResources().getDisplayMetrics().density;}
@@ -26,7 +29,7 @@ final class PromptView extends View {
         @Override public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info){
         super.onInitializeAccessibilityNodeInfo(info);if(readOnly){info.setClassName(android.widget.TextView.class.getName());info.setClickable(false);info.setText(s.text.substring(0,Math.min(s.text.length(),500)));info.setContentDescription("Reading preview");return;}info.setClassName(android.widget.Button.class.getName());info.setClickable(true);
         int start=layout==null?0:charAt(offset);int end=Math.min(s.text.length(),start+500);
-        info.setText(s.text.substring(Math.min(start,end),end));info.setContentDescription(playing?"Pause teleprompter":"Play teleprompter");
+        info.setText(MemoryMask.accessible(s.text,tokens,Math.min(start,end),end,memoryPercent,memoryRevealed));info.setContentDescription(playing?"Pause teleprompter":"Play teleprompter");
         info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
         info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
     }
@@ -41,7 +44,7 @@ final class PromptView extends View {
         float fraction=layout==null?initial:progress();
         int w=Math.max(1,Math.round(getWidth()*s.width/100f-dp(30)));
         textPaint.setColor(fg());textPaint.setTextSize(sp(s.size));textPaint.setTypeface(Typeface.create(s.font,Typeface.NORMAL));
-        CharSequence rich=RichText.renderPrompt(s);
+        CharSequence rich=RichText.renderPrompt(s);if(memoryPercent>0){SpannableStringBuilder masked=new SpannableStringBuilder(rich);for(int i=0;i<tokens.words.size();i++){ScriptTokens.Word word=tokens.words.get(i);if(MemoryMask.hidden(i,memoryPercent))masked.setSpan(new MemorySpan(()->memoryRevealed),word.start,word.end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);}rich=masked;}
         layout=StaticLayout.Builder.obtain(rich,0,rich.length(),textPaint,w)
             .setAlignment(s.center?Layout.Alignment.ALIGN_CENTER:Layout.Alignment.ALIGN_NORMAL)
             .setLineSpacing(dp(2),1+s.spacing/100f).setIncludePad(false).build();
@@ -85,12 +88,12 @@ final class PromptView extends View {
     }
     void toggle(){
         if(playing){pause();return;}if(!ready)return;
-        if(finished)seek(0);
+        if(finished){if(restartRequested!=null)restartRequested.run();else seek(0);}
         boolean resumeCue=!activeCue.isEmpty();activeCue="";cueUntil=0;
         if(!resumeCue&&progress()>=.999f)seek(0);
         playing=true;last=0;countdownEnd=SystemClock.uptimeMillis()+(resumeCue?0:s.countdown*1000L);invalidate();notifyChange();
     }
-    void pause(){if(cueUntil==Long.MAX_VALUE&&cueIndex>0){cueIndex--;cueUntil=0;}playing=false;countdownEnd=0;last=0;invalidate();notifyChange();}
+    void pause(){if(playing&&metrics!=null)metrics.pauseActions++;if(cueUntil==Long.MAX_VALUE&&cueIndex>0){cueIndex--;cueUntil=0;}playing=false;countdownEnd=0;last=0;invalidate();notifyChange();}
     void step(int dir){if(layout==null)return;int line=layout.getLineForVertical((int)Math.min(max-1,offset));int target=Math.max(0,Math.min(layout.getLineCount()-1,line+dir*3));seekChar(layout.getLineStart(target));}
     void cue(int dir){
         if(layout==null)return;
@@ -117,15 +120,16 @@ final class PromptView extends View {
     }
     void skipPartner(){if(cueUntil==Long.MAX_VALUE){cueUntil=0;activeCue="";revision++;invalidate();}}
     void finishPartner(){if(cueUntil==Long.MAX_VALUE){cueUntil=SystemClock.uptimeMillis();invalidate();}}
-    void advanceWords(int next){
+    void advanceWords(int next){advanceWords(next,java.util.Collections.emptyList());}
+    void advanceWords(int next,java.util.List<Integer> matches){
         if(!canListen()||layout==null||next<=wordIndex)return;
         ScriptTokens.Cue pause=pendingPause(wordChar(next));
-        if(pause!=null){activateCue(pause,SystemClock.uptimeMillis());invalidate();return;}
-        wordIndex=Math.min(tokens.words.size(),next);targetOffset=positionForChar(wordChar(wordIndex));
+        if(pause!=null){if(metrics!=null)metrics.matched(matches,tokens.wordAt(pause.start));activateCue(pause,SystemClock.uptimeMillis());invalidate();return;}
+        wordIndex=Math.min(tokens.words.size(),next);if(metrics!=null)metrics.matched(matches,wordIndex);targetOffset=positionForChar(wordChar(wordIndex));
         if(wordIndex>=tokens.words.size()){offset=max;complete();}
         invalidate();notifyChange();
     }
-    void complete(){if(s.loop){seek(0);playing=true;}else{offset=max;targetOffset=max;playing=false;finished=true;}}
+    void complete(){if(metrics!=null)metrics.completed();if(s.loop){seek(0);playing=true;}else{offset=max;targetOffset=max;playing=false;finished=true;}}
     void notifyChange(){if(changed!=null)changed.run();}
     @Override protected void onDraw(Canvas c){
         super.onDraw(c);
@@ -135,7 +139,7 @@ final class PromptView extends View {
         if(playing&&count==0){
             if(cueUntil>0&&cueUntil<=now){cueUntil=0;activeCue="";revision++;last=0;if(wordFollow)targetOffset=positionForChar(wordChar(wordIndex));}
             long dt=last==0?0:Math.min(100,now-last);
-            elapsed+=dt;
+            elapsed+=dt;if(metrics!=null)metrics.tick(dt,cueUntil!=0,wordFollow,s.speechMode==1,audible);
             if(cueUntil==0){
                 if(wordFollow){
                     ScriptTokens.Cue pause=pendingPause(wordChar(wordIndex));
@@ -145,7 +149,7 @@ final class PromptView extends View {
                     float duration=Math.max(1,s.words())*60f/s.wpm;
                     float next=Math.min(max,offset+max/duration*dt/1000f);
                     ScriptTokens.Cue pause=pendingPause(charAt(next));
-                    if(pause!=null)activateCue(pause,now);else{offset=next;if(offset>=max)complete();}
+                    if(pause!=null)activateCue(pause,now);else{if(metrics!=null)metrics.traversed(tokens.wordAt(charAt(offset)),tokens.wordAt(charAt(next)));offset=next;if(offset>=max)complete();}
                 }
             }
             last=now;

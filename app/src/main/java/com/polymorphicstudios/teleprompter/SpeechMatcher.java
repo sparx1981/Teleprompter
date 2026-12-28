@@ -6,12 +6,13 @@ final class SpeechMatcher {
     private final List<ScriptTokens.Word> script;
     private int cursor;
     private List<String> previous=Collections.emptyList();
-    private int consumed=0;
+    private int consumed=0;private final ArrayList<Integer> recentlyMatched=new ArrayList<>();
+    List<Integer> recentMatches(){return new ArrayList<>(recentlyMatched);}
     SpeechMatcher(ScriptTokens tokens,int cursor){script=tokens.words;reset(cursor);}
     void reset(int position){cursor=Math.max(0,Math.min(script.size(),position));previous=Collections.emptyList();consumed=0;}
     int position(){return cursor;}
     int accept(String hypothesis,boolean finalResult){
-        List<String> spoken=ScriptTokens.spoken(hypothesis);
+        recentlyMatched.clear();List<String> spoken=ScriptTokens.spoken(hypothesis);
         // Vosk partials are cumulative within an utterance. Ignore recognised text already acted upon.
         int common=0;while(common<previous.size()&&common<spoken.size()&&previous.get(common).equals(spoken.get(common)))common++;
         if(common<consumed) {
@@ -22,14 +23,14 @@ final class SpeechMatcher {
         while(i<spoken.size()&&cursor<script.size()){
             String word=spoken.get(i);
             if(matches(script.get(cursor).value,word)){
-                cursor++;i++;consumed=i;continue;
+                recentlyMatched.add(cursor);cursor++;i++;consumed=i;continue;
             }
             // A matching pair permits skipping a few misrecognised or omitted words.
             int found=-1;
             if(i+1<spoken.size())for(int j=cursor+1;j<Math.min(script.size()-1,cursor+9);j++){
                 if(matches(script.get(j).value,word)&&matches(script.get(j+1).value,spoken.get(i+1))){found=j;break;}
             }
-            if(found>=0){cursor=found+2;i+=2;consumed=i;continue;}
+            if(found>=0){recentlyMatched.add(found);recentlyMatched.add(found+1);cursor=found+2;i+=2;consumed=i;continue;}
             // Keep the last unmatched partial token for a possible pair on the next update.
             if(i+1==spoken.size()&&!finalResult)break;
             i++;consumed=i;
