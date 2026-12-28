@@ -1,0 +1,67 @@
+package com.polymorphicstudios.teleprompter;
+
+import android.graphics.Typeface;
+import android.text.*;
+import android.text.style.*;
+import org.json.*;
+import java.util.*;
+
+final class RichText {
+    static final String[] TOOLS={"Bold","Italic","Underline","Highlight","Amber","Mint","Heading","Clear"};
+    static final int GOLD=0xffffcf75, MINT=0xff83e8ca, HIGHLIGHT=0xff675018;
+    static String kind(Object span){
+        if(span instanceof StyleSpan){int style=((StyleSpan)span).getStyle();return style==Typeface.BOLD?"bold":style==Typeface.ITALIC?"italic":style==Typeface.BOLD_ITALIC?"bolditalic":null;}
+        if(span instanceof UnderlineSpan)return "underline";
+        if(span instanceof BackgroundColorSpan&&((BackgroundColorSpan)span).getBackgroundColor()==HIGHLIGHT)return "highlight";
+        if(span instanceof ForegroundColorSpan){int c=((ForegroundColorSpan)span).getForegroundColor();return c==GOLD?"amber":c==MINT?"mint":null;}
+        if(span instanceof RelativeSizeSpan&&Math.abs(((RelativeSizeSpan)span).getSizeChange()-1.3f)<.01f)return "heading";
+        return null;
+    }
+    static Object span(String type){
+        switch(type){case "bold":return new StyleSpan(Typeface.BOLD);case "italic":return new StyleSpan(Typeface.ITALIC);case "bolditalic":return new StyleSpan(Typeface.BOLD_ITALIC);case "underline":return new UnderlineSpan();case "highlight":return new BackgroundColorSpan(HIGHLIGHT);case "amber":return new ForegroundColorSpan(GOLD);case "mint":return new ForegroundColorSpan(MINT);case "heading":return new RelativeSizeSpan(1.3f);default:return null;}
+    }
+    static SpannableStringBuilder render(String text,String styles,boolean cues){
+        SpannableStringBuilder b=new SpannableStringBuilder(text);
+        try{JSONArray array=new JSONArray(styles);for(int i=0;i<Math.min(array.length(),10000);i++){JSONObject o=array.getJSONObject(i);int start=o.optInt("start",-1),end=o.optInt("end",-1);Object span=span(o.optString("type"));if(span!=null&&start>=0&&end>start&&end<=b.length())b.setSpan(span,start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);}}catch(Exception ignored){}
+        if(cues){for(ScriptTokens.Cue cue:new ScriptTokens(text).cues){
+            b.setSpan(new BackgroundColorSpan(0xff243e39),cue.start,cue.end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            b.setSpan(new ForegroundColorSpan(0xffb6ffdf),cue.start,cue.end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            b.setSpan(new RelativeSizeSpan(.75f),cue.start,cue.end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }}
+        return b;
+    }
+    static Script presentation(Script original,boolean fixed){
+        try{
+            Script s=Script.from(original.json());Dialogue dialogue=new Dialogue(original.text);
+            if(!dialogue.turns.isEmpty()){
+                SpannableStringBuilder source=render(original.text,original.styles,false), result=new SpannableStringBuilder();
+                dialogue.render(original.practiceRole,original.partnerCues,original.partnerSpeak&&!fixed,new Dialogue.Output(){public void source(int a,int b){result.append(source,a,b);}public void text(String text){result.append(text);}});
+                s.text=result.toString();s.styles=serialize(result);
+            }
+            if(fixed){s.speechMode=0;s.voice=false;}return s;
+        }catch(Exception e){return original;}
+    }
+    static String serialize(Spanned text){
+        JSONArray array=new JSONArray();ArrayList<JSONObject> values=new ArrayList<>();
+        for(Object o:text.getSpans(0,text.length(),Object.class)){
+            String type=kind(o);int start=text.getSpanStart(o),end=text.getSpanEnd(o);
+            if(type==null||start<0||end<=start)continue;
+            try{values.add(new JSONObject().put("type",type).put("start",start).put("end",end));}catch(Exception ignored){}
+        }
+        values.sort((a,b)->{int c=Integer.compare(a.optInt("start"),b.optInt("start"));if(c==0)c=Integer.compare(a.optInt("end"),b.optInt("end"));if(c==0)c=a.optString("type").compareTo(b.optString("type"));return c;});
+        for(JSONObject v:values)array.put(v);return array.toString();
+    }
+    static void toggle(Spannable text,int lo,int hi,String type){
+        if(lo>=hi)return;
+        boolean clear=type.equals("clear"),covered=false;
+        for(Object o:text.getSpans(lo,hi,Object.class)){
+            String k=kind(o);if(k==null)continue;
+            if(k.equals(type)&&text.getSpanStart(o)<=lo&&text.getSpanEnd(o)>=hi)covered=true;
+            if(!clear&&!k.equals(type)&&!( (type.equals("amber")||type.equals("mint"))&&(k.equals("amber")||k.equals("mint"))))continue;
+            int s=text.getSpanStart(o),e=text.getSpanEnd(o);text.removeSpan(o);
+            if(s<lo)text.setSpan(span(k),s,lo,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if(e>hi)text.setSpan(span(k),hi,e,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        if(!clear&&!covered){Object o=span(type);if(o!=null)text.setSpan(o,lo,hi,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);}
+    }
+}

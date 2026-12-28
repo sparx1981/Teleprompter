@@ -2,11 +2,36 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.polymorphicstudios.teleprompter'
     compileSdk 35
-    defaultConfig { applicationId 'com.polymorphicstudios.teleprompter'; minSdk 24; targetSdk 35; versionCode 1; versionName '1.0.0' }
+    defaultConfig { applicationId 'com.polymorphicstudios.teleprompter'; minSdk 24; targetSdk 35; versionCode 2; versionName '1.1.0'; ndk { abiFilters 'arm64-v8a','armeabi-v7a','x86','x86_64' } }
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir("generated/speechAssets"))
+    packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 dependencies {
+    implementation "com.alphacephei:vosk-android:0.3.75"
+    implementation "net.java.dev.jna:jna:5.18.1@aar"
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
     testImplementation 'net.sf.kxml:kxml2:2.3.0'
 }
+
+def modelDir = layout.buildDirectory.dir("generated/speechAssets")
+tasks.register("prepareSpeechModel") {
+    def target = modelDir.map { it.file("speech-model.zip") }
+    outputs.file(target)
+    doLast {
+        def f = target.get().asFile
+        f.parentFile.mkdirs()
+        def temp = new File(f.parentFile, "speech-model.part")
+        new URL("https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip").withInputStream { source ->
+            temp.withOutputStream { sink -> sink << source }
+        }
+        def digest = java.security.MessageDigest.getInstance("SHA-256")
+        temp.withInputStream { stream -> byte[] chunk = new byte[32768]; int n; while ((n = stream.read(chunk)) != -1) digest.update(chunk, 0, n) }
+        if (digest.digest().encodeHex().toString() != "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498") {
+            temp.delete(); throw new GradleException("Speech model checksum mismatch")
+        }
+        java.nio.file.Files.move(temp.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    }
+}
+tasks.named("preBuild").configure { dependsOn("prepareSpeechModel") }

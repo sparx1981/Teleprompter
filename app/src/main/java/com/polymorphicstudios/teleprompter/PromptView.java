@@ -8,14 +8,17 @@ import android.os.SystemClock;
 
 final class PromptView extends View {
     final Script s;
+    final ScriptTokens tokens;
     final TextPaint textPaint=new TextPaint(Paint.ANTI_ALIAS_FLAG);
     final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
     StaticLayout layout;
-    float offset=0, max=1, startY, startOffset, initial;
-    int count=0; long last=0, countdownEnd=0, elapsed=0;
-    boolean playing=false, dragged=false, audible=true, finished=false, transparent=false;
-    Runnable changed;
-    PromptView(Context c,Script script){super(c);s=script;initial=s.progress;setFocusable(true);setContentDescription("Teleprompter. Tap to play or pause, drag to scroll.");}
+    float offset=0, max=1, startY, startOffset, initial, targetOffset;
+    int count=0, wordIndex=0, cueIndex=0, revision=0;
+    long last=0, countdownEnd=0, elapsed=0, cueUntil=0;
+    boolean playing=false, dragged=false, audible=true, finished=false, transparent=false, wordFollow=false;
+    String activeCue="";
+    Runnable changed; java.util.function.Consumer<String> partnerLine;
+    PromptView(Context c,Script script){super(c);s=script;tokens=new ScriptTokens(s.text);initial=s.progress;wordFollow=s.speechMode==2;setFocusable(true);setContentDescription("Teleprompter. Tap to play or pause, drag to scroll.");}
     float dp(float n){return n*getResources().getDisplayMetrics().density;}
     float sp(float n){return n*getResources().getDisplayMetrics().scaledDensity;}
     int fg(){return s.color==1?0xffffe0a0:s.color==2?0xff171b20:0xfff4f7fa;}
@@ -24,57 +27,136 @@ final class PromptView extends View {
         float fraction=layout==null?initial:progress();
         int w=Math.max(1,Math.round(getWidth()*s.width/100f-dp(30)));
         textPaint.setColor(fg());textPaint.setTextSize(sp(s.size));textPaint.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
-        layout=StaticLayout.Builder.obtain(s.text,0,s.text.length(),textPaint,w)
+        CharSequence rich=RichText.render(s.text,s.styles,true);
+        layout=StaticLayout.Builder.obtain(rich,0,rich.length(),textPaint,w)
             .setAlignment(s.center?Layout.Alignment.ALIGN_CENTER:Layout.Alignment.ALIGN_NORMAL)
             .setLineSpacing(dp(2),1+s.spacing/100f).setIncludePad(false).build();
-        max=Math.max(1,layout.getLineTop(Math.max(0,layout.getLineCount()-1)));
-        offset=fraction*max;invalidate();
+        max=Math.max(1,layout.getHeight());
+        setPosition(fraction);invalidate();
     }
     @Override protected void onSizeChanged(int w,int h,int ow,int oh){rebuild();}
-    float progress(){return Math.max(0,Math.min(1,offset/max));}
-    void seek(float q){offset=Math.max(0,Math.min(max,q*max));finished=false;invalidate();notifyChange();}
-    void toggle(){if(playing){pause();return;} if(finished||progress()>=.999f)seek(0);playing=true;last=0;countdownEnd=SystemClock.uptimeMillis()+s.countdown*1000L;invalidate();notifyChange();}
+    float progress(){if(layout==null)return initial;return wordFollow&&!tokens.words.isEmpty()?wordIndex/(float)tokens.words.size():Math.max(0,Math.min(1,offset/max));}
+    float positionForChar(int character){
+        if(layout==null)return 0;
+        if(character>=s.text.length())return max;
+        int line=layout.getLineForOffset(Math.max(0,character));
+        int from=layout.getLineStart(line),to=layout.getLineEnd(line);
+        return layout.getLineTop(line)+(layout.getLineTop(line+1)-layout.getLineTop(line))*Math.max(0,character-from)/Math.max(1f,to-from);
+    }
+    int charAt(float value){
+        if(layout==null)return 0;
+        if(value>=max)return s.text.length();
+        int line=layout.getLineForVertical((int)Math.max(0,value));
+        int from=layout.getLineStart(line),to=layout.getLineEnd(line);
+        float q=(value-layout.getLineTop(line))/Math.max(1f,layout.getLineTop(line+1)-layout.getLineTop(line));
+        return Math.min(s.text.length(),Math.max(from,from+(int)((to-from)*q)));
+    }
+    int wordChar(int index){return index>=tokens.words.size()?s.text.length():tokens.words.get(Math.max(0,index)).start;}
+    void resetCues(int character){cueIndex=0;while(cueIndex<tokens.cues.size()&&tokens.cues.get(cueIndex).start<character)cueIndex++;activeCue="";cueUntil=0;}
+    void setPosition(float q){
+        q=Math.max(0,Math.min(1,q));initial=q;
+        if(layout==null)return;
+        if(wordFollow&&!tokens.words.isEmpty()){
+            wordIndex=Math.min(tokens.words.size(),Math.round(q*tokens.words.size()));
+            offset=wordIndex==tokens.words.size()?max:positionForChar(wordChar(wordIndex));
+        }else{offset=q*max;wordIndex=tokens.wordAt(charAt(offset));}
+        targetOffset=offset;resetCues(q==0?0:wordFollow?wordChar(wordIndex):charAt(offset));
+    }
+    void seek(float q){setPosition(q);finished=false;revision++;invalidate();notifyChange();}
+    void seekChar(int character){
+        if(layout==null)return;
+        if(wordFollow&&!tokens.words.isEmpty())seek(tokens.wordAt(character)/(float)tokens.words.size());else seek(positionForChar(character)/max);
+    }
+    void toggle(){
+        if(playing){pause();return;}
+        if(finished)seek(0);
+        boolean resumeCue=!activeCue.isEmpty();activeCue="";cueUntil=0;
+        if(!resumeCue&&progress()>=.999f)seek(0);
+        playing=true;last=0;countdownEnd=SystemClock.uptimeMillis()+(resumeCue?0:s.countdown*1000L);invalidate();notifyChange();
+    }
     void pause(){playing=false;countdownEnd=0;last=0;invalidate();notifyChange();}
-    void step(int dir){if(layout==null)return;int line=layout.getLineForVertical((int)offset);int target=Math.max(0,Math.min(layout.getLineCount()-1,line+dir*3));offset=layout.getLineTop(target);finished=false;invalidate();notifyChange();}
+    void step(int dir){if(layout==null)return;int line=layout.getLineForVertical((int)Math.min(max-1,offset));int target=Math.max(0,Math.min(layout.getLineCount()-1,line+dir*3));seekChar(layout.getLineStart(target));}
     void cue(int dir){
         if(layout==null)return;
-        int position=layout.getLineStart(layout.getLineForVertical((int)offset));
+        int position=wordFollow?wordChar(wordIndex):charAt(offset);
         String t=s.text;int target;
         if(dir>0){target=t.indexOf("\n\n",position+1);target=target<0?t.length():target+2;}
         else{target=t.lastIndexOf("\n\n",Math.max(-1,position-3));target=target<0?0:target+2;}
-        seek(layout.getLineTop(layout.getLineForOffset(Math.min(t.length(),target)))/max);
+        seekChar(target);
     }
+    boolean canListen(){long now=SystemClock.uptimeMillis();return wordFollow&&playing&&now>=countdownEnd&&cueUntil<=now&&!finished;}
+    ScriptTokens.Cue pendingPause(int character){
+        while(cueIndex<tokens.cues.size()&&tokens.cues.get(cueIndex).start<=character){
+            ScriptTokens.Cue c=tokens.cues.get(cueIndex++);
+            if(c.seconds>=0||c.seconds==-2)return c;
+        }return null;
+    }
+    void activateCue(ScriptTokens.Cue cue,long now){
+        activeCue=cue.label;offset=targetOffset=positionForChar(cue.start);
+        if(wordFollow)wordIndex=tokens.wordAt(cue.end);
+        revision++;
+        if(cue.seconds==-2){cueUntil=Long.MAX_VALUE;last=0;notifyChange();if(partnerLine!=null)partnerLine.accept(cue.label);else finishPartner();return;}
+        if(cue.seconds==0){playing=false;cueUntil=0;}else cueUntil=now+cue.seconds*1000L;
+        last=0;notifyChange();
+    }
+    void finishPartner(){if(cueUntil==Long.MAX_VALUE){cueUntil=SystemClock.uptimeMillis();invalidate();}}
+    void advanceWords(int next){
+        if(!canListen()||layout==null||next<=wordIndex)return;
+        ScriptTokens.Cue pause=pendingPause(wordChar(next));
+        if(pause!=null){activateCue(pause,SystemClock.uptimeMillis());invalidate();return;}
+        wordIndex=Math.min(tokens.words.size(),next);targetOffset=positionForChar(wordChar(wordIndex));
+        if(wordIndex>=tokens.words.size()){offset=max;complete();}
+        invalidate();notifyChange();
+    }
+    void complete(){if(s.loop){seek(0);playing=true;}else{offset=max;targetOffset=max;playing=false;finished=true;}}
     void notifyChange(){if(changed!=null)changed.run();}
     @Override protected void onDraw(Canvas c){
         super.onDraw(c);
-        if(!transparent)c.drawColor(bg()); else c.drawColor(0x99101419);
+        if(!transparent)c.drawColor(bg());else c.drawColor(0x99101419);
         if(layout==null)return;
         long now=SystemClock.uptimeMillis();count=playing&&countdownEnd>now?(int)Math.ceil((countdownEnd-now)/1000.0):0;
         if(playing&&count==0){
-            if(last!=0&&audible){
-                long dt=Math.min(100,now-last);elapsed+=dt;
-                float duration=Math.max(1,s.words())*60f/s.wpm;
-                offset+=max/duration*dt/1000f;
-                if(offset>=max){if(s.loop)offset=0;else{offset=max;playing=false;finished=true;}}
+            if(cueUntil>0&&cueUntil<=now){cueUntil=0;activeCue="";revision++;last=0;if(wordFollow)targetOffset=positionForChar(wordChar(wordIndex));}
+            long dt=last==0?0:Math.min(100,now-last);
+            elapsed+=dt;
+            if(cueUntil==0){
+                if(wordFollow){
+                    ScriptTokens.Cue pause=pendingPause(wordChar(wordIndex));
+                    if(pause!=null)activateCue(pause,now);
+                    else if(wordIndex>=tokens.words.size()){complete();}else{float delta=targetOffset-offset;offset+=delta*Math.min(1,dt/100f);if(Math.abs(delta)<.5f)offset=targetOffset;}
+                }else if(audible){
+                    float duration=Math.max(1,s.words())*60f/s.wpm;
+                    float next=Math.min(max,offset+max/duration*dt/1000f);
+                    ScriptTokens.Cue pause=pendingPause(charAt(next));
+                    if(pause!=null)activateCue(pause,now);else{offset=next;if(offset>=max)complete();}
+                }
             }
             last=now;
         }else last=0;
         float focus=getHeight()*s.focus/100f;
         c.save();c.scale(s.mirror?-1:1,s.flip?-1:1,getWidth()/2f,getHeight()/2f);
         c.translate((getWidth()-layout.getWidth())/2f,focus-offset);
+        if(wordFollow&&wordIndex<tokens.words.size()){
+            ScriptTokens.Word word=tokens.words.get(wordIndex);Path selection=new Path();layout.getSelectionPath(word.start,word.end,selection);p.setColor(0x6683e8ca);c.drawPath(selection,p);
+        }
         layout.draw(c);c.restore();
         p.setColor(0xff83e8ca);float lineY=s.flip?getHeight()-focus:focus;
         Path marker=new Path();marker.moveTo(dp(3),lineY+dp(8));marker.lineTo(dp(13),lineY+dp(14));marker.lineTo(dp(3),lineY+dp(20));marker.close();c.drawPath(marker,p);
         p.setStrokeWidth(dp(1));p.setColor(0x5583e8ca);c.drawLine(0,lineY-dp(2),getWidth(),lineY-dp(2),p);
-        if(count>0){p.setColor(0xbb000000);c.drawRect(0,0,getWidth(),getHeight(),p);p.setColor(0xff83e8ca);p.setTextSize(sp(84));p.setTextAlign(Paint.Align.CENTER);c.drawText(""+count,getWidth()/2f,getHeight()/2f,p);p.setTextSize(sp(14));c.drawText("GET READY",getWidth()/2f,getHeight()/2f+dp(32),p);}
-        if(playing){postInvalidateOnAnimation();}
-        if(now-lastNotify>220||finished){lastNotify=now;notifyChange();}
+        if(cueUntil==Long.MAX_VALUE||(!activeCue.isEmpty()&&cueUntil==0)){p.setColor(0xe0101319);c.drawRect(0,0,getWidth(),dp(38),p);p.setColor(0xff83e8ca);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(sp(13));c.drawText(cueUntil==Long.MAX_VALUE?"PARTNER SPEAKING":"PAUSED · TAP TO CONTINUE",getWidth()/2f,dp(24),p);}
+        else if(count>0||!activeCue.isEmpty()){
+            p.setColor(0xbb000000);c.drawRect(0,0,getWidth(),getHeight(),p);p.setColor(0xff83e8ca);p.setTextAlign(Paint.Align.CENTER);
+            if(count>0||cueUntil>now){p.setTextSize(sp(84));c.drawText(""+(count>0?count:(int)Math.ceil((cueUntil-now)/1000.0)),getWidth()/2f,getHeight()/2f,p);}
+            p.setTextSize(sp(14));c.drawText(count>0?"GET READY":cueUntil>now?"TIMED PAUSE":"PAUSED · TAP TO CONTINUE",getWidth()/2f,getHeight()/2f+dp(32),p);
+        }
+        if(playing)postInvalidateOnAnimation();
+        if(now-lastNotify>180||finished){lastNotify=now;notifyChange();}
     }
     long lastNotify=0;
-    @Override public boolean onTouchEvent(android.view.MotionEvent e){
+    @Override public boolean onTouchEvent(MotionEvent e){
         switch(e.getActionMasked()){
             case MotionEvent.ACTION_DOWN:startY=e.getY();startOffset=offset;dragged=false;return true;
-            case MotionEvent.ACTION_MOVE:float d=e.getY()-startY;if(Math.abs(d)>dp(8))dragged=true;if(dragged){if(playing)pause();offset=Math.max(0,Math.min(max,startOffset-d*(s.flip?-1:1)));finished=false;invalidate();notifyChange();}return true;
+            case MotionEvent.ACTION_MOVE:float d=e.getY()-startY;if(Math.abs(d)>dp(8))dragged=true;if(dragged){if(playing)pause();float pos=Math.max(0,Math.min(max,startOffset-d*(s.flip?-1:1)));if(wordFollow)seekChar(charAt(pos));else seek(pos/max);}return true;
             case MotionEvent.ACTION_UP:if(!dragged){performClick();toggle();}return true;
             default:return true;
         }

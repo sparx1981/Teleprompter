@@ -1,0 +1,53 @@
+package com.polymorphicstudios.teleprompter;
+import java.util.*;
+
+/** Monotonic, bounded alignment of cumulative streaming hypotheses. Never jump on one distant word. */
+final class SpeechMatcher {
+    private final List<ScriptTokens.Word> script;
+    private int cursor;
+    private List<String> previous=Collections.emptyList();
+    private int consumed=0;
+    SpeechMatcher(ScriptTokens tokens,int cursor){script=tokens.words;reset(cursor);}
+    void reset(int position){cursor=Math.max(0,Math.min(script.size(),position));previous=Collections.emptyList();consumed=0;}
+    int position(){return cursor;}
+    int accept(String hypothesis,boolean finalResult){
+        List<String> spoken=ScriptTokens.spoken(hypothesis);
+        // Vosk partials are cumulative within an utterance. Ignore recognised text already acted upon.
+        int common=0;while(common<previous.size()&&common<spoken.size()&&previous.get(common).equals(spoken.get(common)))common++;
+        if(common<consumed) {
+            // A revision of an already-consumed prefix must not re-advance repeated words.
+            consumed=Math.min(consumed,spoken.size());
+        }
+        int i=Math.min(consumed,spoken.size());
+        while(i<spoken.size()&&cursor<script.size()){
+            String word=spoken.get(i);
+            if(matches(script.get(cursor).value,word)){
+                cursor++;i++;consumed=i;continue;
+            }
+            // A matching pair permits skipping a few misrecognised or omitted words.
+            int found=-1;
+            if(i+1<spoken.size())for(int j=cursor+1;j<Math.min(script.size()-1,cursor+9);j++){
+                if(matches(script.get(j).value,word)&&matches(script.get(j+1).value,spoken.get(i+1))){found=j;break;}
+            }
+            if(found>=0){cursor=found+2;i+=2;consumed=i;continue;}
+            // Keep the last unmatched partial token for a possible pair on the next update.
+            if(i+1==spoken.size()&&!finalResult)break;
+            i++;consumed=i;
+        }
+        previous=spoken;
+        if(finalResult){previous=Collections.emptyList();consumed=0;}
+        return cursor;
+    }
+    private static boolean matches(String a,String b){
+        if(a.equals(b))return true;
+        // Minor ASR spelling variation on long words, without allowing short common-word drift.
+        if(a.length()<6||b.length()<6||Math.abs(a.length()-b.length())>1)return false;
+        int i=0,j=0,edits=0;
+        while(i<a.length()&&j<b.length()){
+            if(a.charAt(i)==b.charAt(j)){i++;j++;continue;}
+            if(++edits>1)return false;
+            if(a.length()>b.length())i++;else if(b.length()>a.length())j++;else{i++;j++;}
+        }
+        return edits+(a.length()-i)+(b.length()-j)<=1;
+    }
+}

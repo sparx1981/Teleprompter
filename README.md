@@ -1,14 +1,20 @@
 # Teleprompter — Polymorphic Studios
 
+Version 1.1.0
+
 Native Android autocue for phones and tablets (Android 7.0 / API 24 or newer). No account, subscription, analytics or network connection is required for locally stored scripts.
 
 ## Features
 
+- Automatic branded launch screen: “Created by Polymorphic Studios”.
 - Script library: create, edit, paste, search, pin, duplicate, delete, share and export as TXT. Changes auto-save; settings and reading position are per script.
 - Import TXT, Markdown, DOCX, HTML and public HTTPS document links (including publicly accessible Google Docs export links). Android's document picker supports locally available cloud-provider files. Linked scripts can be explicitly re-imported. PDF text extraction is available on Android 15+ for PDFs containing selectable text. Imports have a 5 MB source limit and a 300,000-character script limit.
 - Reader: adjustable 40–300 words/minute, text size, width, line spacing, reading guide, countdown, horizontal mirror, vertical flip, centre alignment, loop and three contrast themes. Touch to play/pause, drag to seek, scrub progress and move between paragraphs. Full-screen mode and landscape control panel. Tablet library uses two columns when space permits.
 - Hardware control: space/enter/media play-pause toggles; volume and left/right keys adjust pace; up/down and page keys move by lines. Bluetooth keyboards and remotes that emit these keys can be used.
-- Rehearsal: estimated duration, elapsed time, progress, completion count and most recent elapsed time saved per script. Optional **voice activity** mode pauses on silence; it uses microphone energy on-device, not speech recognition or word matching.
+- Rehearsal: estimated duration, elapsed time, progress, completion count and most recent elapsed time saved per script. Optional **voice activity** mode pauses on silence; it uses microphone energy on-device. **Offline word-follow** uses a bundled English Vosk recognizer, highlights the next word and advances only on matched spoken words. It has a bounded skip/recovery window, and does not require an API key, account, internet or model download at runtime.
+- Rich-text editor: select a range for bold, italic, underline, highlight, amber/mint text, larger headings or clear formatting. Formatting persists locally and appears in the reader. Insert visual and manual/timed pause cues. Markdown/Word/HTML imports are still plain text; TXT share/export does not preserve formatting.
+- Dialogue: use line-leading `[SPEAKER: Alex]` or `Alex: dialogue` (conventional labels require two distinct speakers). In Prompt settings select all speakers or one practice role, optionally show the other speakers as visual context, or play their turns aloud. Spoken partners use installed English Android text-to-speech voices that do not require a network connection. Choose a voice per role and preview it. Lower and higher pitch profiles are available; voice gender/quality is device dependent.
+- Voice and dialogue are designed for rehearsal. A partner's turn stops recognition, plays the line and resumes afterwards, avoiding recognizer feedback. Recording and floating mode use fixed-speed prompting because those modes may compete for the microphone. Visual cues remain supported there.
 - Capture: front-camera preference, native MP4 recording with microphone, 1080p if the device advertises that profile, and transparent text overlay that is not burned into the video. Android 10+ publishes takes to Movies/Teleprompter in the system gallery; older devices save to app-specific movie storage.
 - Floating prompt: draggable/resizable foreground overlay over compatible camera or streaming apps. Android overlay permission is required; some apps prevent overlays. Voice activity pacing is disabled while recording or floating, to avoid microphone conflicts.
 
@@ -24,8 +30,12 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`. The provided sideload APK is d
 
 ## Validation
 
-Six JVM tests cover word counts and estimates, settings serialization, range clamping, Unicode decoding, DOCX paragraph extraction and import size limits. The initial APK was compiled and packaged against Android SDK 35 with D8, zipaligned and signature-verified. Physical-device / emulator interaction testing is still required, especially recording, overlay permissions, audio activity and tablet layouts.
+Fifteen JVM tests cover word counts and estimates, settings serialization, range clamping, Unicode decoding, DOCX paragraph extraction, import size limits, cue exclusion, speech matching, and speaker/role filtering. The initial APK was compiled and packaged against Android SDK 35 with D8, zipaligned and signature-verified. Physical-device / emulator interaction testing is still required, especially recording, overlay permissions, audio activity and tablet layouts.
 
 ## Scope
 
-This initial implementation focuses on autocue and capture rather than full video editing. There is no AI-generated script, automatic captioning, speech-to-word tracking, OCR for scanned PDFs, automatic cloud synchronisation, legacy DOC/RTF import, or rich-text formatting preservation. The camera integration uses the platform's legacy camera API for broad compatibility; hardware/codec behaviour varies by device. The floating overlay uses a user-initiated special-use foreground service; Play distribution requires the appropriate declaration and review.
+This initial implementation focuses on autocue and capture rather than full video editing. There is no AI-generated script, automatic captioning, OCR for scanned PDFs, automatic cloud synchronisation, legacy DOC/RTF import, or imported-document formatting preservation. English word-follow accuracy varies with accent, noise, pronunciation and microphone, and requires real-device validation. No guaranteed studio-quality male/female voice packs are bundled; the Android engine supplies optional offline playback. The camera integration uses the platform's legacy camera API for broad compatibility; hardware/codec behaviour varies by device. The floating overlay uses a user-initiated special-use foreground service; Play distribution requires the appropriate declaration and review.
+
+## Offline AI and third-party components
+
+The build task downloads the official 40 MB Vosk small English model and checks its pinned SHA-256 before packaging it as an APK asset. Runtime speech uses the bundled model extracted to private storage. See the packaged third-party notices and licences. A complete native dependency notice review is required before Play distribution. No VoiceStudio source or non-commercial weights are incorporated.

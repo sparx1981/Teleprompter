@@ -1,0 +1,45 @@
+package com.polymorphicstudios.teleprompter;
+
+import android.content.Context;
+import android.os.*;
+import android.speech.tts.*;
+import java.util.*;
+
+final class PartnerVoice {
+    private final Handler main=new Handler(Looper.getMainLooper());
+    private TextToSpeech tts;
+    private boolean ready,failed,closed;
+    private final ArrayList<Runnable> pending=new ArrayList<>();
+    private Runnable completion;
+    private String activeId="";
+    PartnerVoice(Context context){
+        tts=new TextToSpeech(context.getApplicationContext(),status->main.post(()->{
+            if(closed)return;ready=status==TextToSpeech.SUCCESS;failed=!ready;
+            if(ready)tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){public void onStart(String id){}public void onDone(String id){done(id);}public void onError(String id){done(id);}});
+            ArrayList<Runnable> callbacks=new ArrayList<>(pending);pending.clear();for(Runnable r:callbacks)r.run();
+        }));
+    }
+    void whenReady(Runnable r){if(ready||failed)r.run();else pending.add(r);}
+    List<Voice> voices(){
+        ArrayList<Voice> result=new ArrayList<>();if(!ready)return result;
+        Set<Voice> all=tts.getVoices();if(all!=null)for(Voice v:all){
+            if(!v.isNetworkConnectionRequired()&&v.getLocale().getLanguage().equals("en")&&(v.getFeatures()==null||!v.getFeatures().contains("notInstalled")))result.add(v);
+        }
+        result.sort((a,b)->{int quality=Integer.compare(b.getQuality(),a.getQuality());return quality!=0?quality:a.getName().compareTo(b.getName());});return result;
+    }
+    void speak(String text,String choice,String speaker,Runnable done){
+        whenReady(()->{
+            if(closed)return;List<Voice> options=voices();
+            if(options.isEmpty()){done.run();return;}
+            Voice selected=options.get(Math.floorMod(speaker.toLowerCase(Locale.ROOT).hashCode(),options.size()));
+            for(Voice v:options)if(v.getName().equals(choice)){selected=v;break;}
+            if(tts.setVoice(selected)!=TextToSpeech.SUCCESS){done.run();return;}
+            tts.setSpeechRate(.95f);tts.setPitch(choice.equals("lower")?.85f:choice.equals("higher")?1.15f:1f);
+            activeId=UUID.randomUUID().toString();completion=done;
+            if(tts.speak(text,TextToSpeech.QUEUE_FLUSH,null,activeId)!=TextToSpeech.SUCCESS)done(activeId);
+        });
+    }
+    void done(String id){main.post(()->{if(id.equals(activeId)){Runnable r=completion;completion=null;activeId="";if(r!=null)r.run();}});}
+    void stop(){activeId="";completion=null;pending.clear();if(tts!=null)tts.stop();}
+    void close(){closed=true;stop();if(tts!=null){tts.shutdown();tts=null;}}
+}

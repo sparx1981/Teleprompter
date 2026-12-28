@@ -1,0 +1,23 @@
+Teleprompter includes the following offline speech components:
+
+Vosk Android 0.3.75 — Alpha Cephei Inc.
+https://github.com/alphacep/vosk-api
+Apache License 2.0.
+
+Vosk small English model vosk-model-small-en-us-0.15
+Copyright 2020 Alpha Cephei Inc.
+https://alphacephei.com/vosk/models
+Apache License 2.0.
+
+Java Native Access (JNA) 5.18.1
+Copyright JNA contributors.
+https://github.com/java-native-access/jna
+Distributed under the Apache License 2.0 option.
+
+Vosk's native recognizer uses upstream open-source components including Kaldi,
+OpenFST and numerical libraries. See the Vosk source and upstream notices
+for component-specific licence information. Full third-party notice audit
+is required before production distribution.
+
+The Android text-to-speech engine and its installed voice packs are supplied
+by the device, not by this application.
