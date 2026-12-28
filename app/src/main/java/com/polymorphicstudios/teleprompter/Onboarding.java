@@ -103,28 +103,29 @@ final class Onboarding {
         for(int i=0;i<profile.names.size();i++){
             LinearLayout row=a.row();TextView label=a.text("Speaker "+(i+1),13,MainActivity.MUTED);row.addView(label,new LinearLayout.LayoutParams(a.d(81),-2));EditText e=a.field("Name",profile.names.get(i),false);e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(40)});nameFields.add(e);a.weighted(row,e);a.add(body,row,-2);a.gap(body,8);
         }
-        a.gap(body,12);section("Which part would you normally read?");
-        RadioGroup roles=new RadioGroup(a);for(int i=-1;i<profile.names.size();i++){RadioButton b=new RadioButton(a);b.setId(View.generateViewId());b.setText(i<0?"All speakers on stage":profile.name(i)+" (my part)");b.setTextColor(MainActivity.INK);roles.addView(b);}
-        for(int i=0;i<nameFields.size();i++){final int index=i;final EditText field=nameFields.get(i);field.addTextChangedListener(a.watch(()->{String updatedName=field.getText().toString().trim();((RadioButton)roles.getChildAt(index+1)).setText((updatedName.isEmpty()?"Speaker "+(index+1):updatedName)+" (my part)");}));}
-        roles.check(roles.getChildAt(profile.role+1).getId());roles.setOnCheckedChangeListener((g,id)->profile.role=g.indexOfChild(g.findViewById(id))-1);a.add(body,roles,-2);
     }
     void changeCount(int delta){captureNames();int next=Script.clamp(profile.names.size()+delta,2,SetupProfile.MAX_SPEAKERS);if(next!=profile.names.size()){profile.resize(next);a.hideKeyboard();show();}}
     void partner(){
-        heading("Application spoken parts","Choose who the app reads aloud. Unselected parts remain for human speakers.");
+        heading("Who reads aloud?","Choose whether the app reads any named parts during rehearsal.");
         if(profile.spokenMode==SpokenParts.LEGACY){
             profile.spokenMode=profile.playback==1&&profile.role>=0?SpokenParts.SPECIFIC:SpokenParts.NONE;
             if(profile.spokenMode==SpokenParts.SPECIFIC)profile.spokenExclusions=SpokenParts.set("[]",profile.name(profile.role),false);
         }
         String[] desc={"No artificial voices; people read the script.","The app reads every named speaker's lines.","Select which named speakers the app reads."};
-        for(int i=0;i<3;i++){final int value=i;card(body,SpokenParts.LABELS[i],desc[i],profile.spokenMode==i,()->{if(value==SpokenParts.SPECIFIC&&profile.spokenMode!=value)profile.spokenExclusions="[]";profile.spokenMode=value;show();});}
-        if(profile.spokenMode==SpokenParts.NONE){a.add(body,a.text("Your practice-role selection controls which human lines are displayed.",13,MainActivity.MUTED),-2);return;}
+        for(int i=0;i<3;i++){final int value=i;card(body,SpokenParts.LABELS[i],desc[i],profile.spokenMode==i,()->{if(value==SpokenParts.SPECIFIC&&profile.spokenMode!=value)profile.spokenExclusions="[]";profile.spokenMode=value;if(value!=SpokenParts.NONE)profile.role=-1;show();});}
+        if(profile.spokenMode==SpokenParts.NONE){
+            section("Which human lines should be shown?");
+            card(body,"All speakers","Show all dialogue for people to read.",profile.role<0,()->{profile.role=-1;show();});
+            for(int i=0;i<profile.names.size();i++){final int n=i;card(body,profile.name(i),"Focus on this speaker’s lines.",profile.role==i,()->{profile.role=n;show();});}
+            return;
+        }
         a.gap(body,10);section("Speaker voices");
         for(int i=0;i<profile.names.size();i++){final int index=i;String name=profile.name(i);
             if(profile.spokenMode==SpokenParts.SPECIFIC){Switch sw=new Switch(a);sw.setText(name+" · read aloud");sw.setTextColor(MainActivity.INK);sw.setChecked(SpokenParts.speaks(profile.spokenMode,profile.spokenExclusions,name));sw.setOnCheckedChangeListener((v,c)->{profile.spokenExclusions=SpokenParts.set(profile.spokenExclusions,name,c);refreshAtCurrentScroll();});a.add(body,sw,48);}
-            if(!SpokenParts.speaks(profile.spokenMode,profile.spokenExclusions,name))continue;
+            if(!SpokenParts.speaks(profile.spokenMode,profile.spokenExclusions,name)){a.add(body,a.text(name+" · read by a person",13,MainActivity.MUTED),-2);continue;}
             LinearLayout r=a.row();LinearLayout info=a.col();a.add(info,a.heading(name,16),-2);a.add(info,a.text(VoicePicker.label(a,profile.voices.get(i)),12,MainActivity.MUTED),-2);a.weighted(r,info);r.addView(a.button("Choose voice",false,()->VoicePicker.choose(a,name,profile.voices.get(index),key->{profile.voices.set(index,key);storeDraft();refreshAtCurrentScroll();})));a.add(body,r,-2);a.gap(body,9);
         }
-        a.add(body,a.text("Only installed offline voices are used. Camera and floating mode display human-readable lines instead of playing voices.",13,MainActivity.MUTED),-2);
+        a.add(body,a.text("Studio voices are included and work offline. Camera and floating mode display human-readable lines instead of playing voices.",13,MainActivity.MUTED),-2);
     }
     void noVoices(){new AlertDialog.Builder(a).setTitle("No offline English voices found").setMessage("Install an offline English voice pack in Android text-to-speech settings. You can continue setup and select voices later.").setNegativeButton("Continue setup",null).setPositiveButton("Open settings",(d,w)->{try{a.startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(Exception e){a.startActivity(new Intent(Settings.ACTION_SETTINGS));}}).show();}
     void pacing(){
@@ -154,7 +155,7 @@ final class Onboarding {
         a.add(body,a.button("▶ Start quick test",true,a::testSetup),52);a.gap(body,16);
         a.add(body,a.text("Your defaults apply to new scripts. Existing scripts are unchanged.",13,MainActivity.MUTED),-2);a.gap(body,10);
         summary("Primary use",profile.multi?"Multiple speakers":"Solo speaker",0);
-        if(profile.multi){summary("Cast",profile.names.size()+" speakers · "+profile.roleName(),1);summary("Application spoken parts",profile.spokenMode<0?SetupProfile.PLAYBACK[profile.playback]:SpokenParts.LABELS[profile.spokenMode],2);for(int i=0;i<profile.names.size();i++)summary(profile.name(i),VoicePicker.label(a,profile.voices.get(i)),2);}
+        if(profile.multi){summary("Cast",profile.names.size()+" speakers",1);summary("Who reads aloud?",profile.spokenMode<0?SetupProfile.PLAYBACK[profile.playback]:SpokenParts.LABELS[profile.spokenMode],2);if(profile.spokenMode==SpokenParts.NONE)summary("Human lines",profile.roleName(),2);else for(int i=0;i<profile.names.size();i++)summary(profile.name(i),SpokenParts.speaks(profile.spokenMode,profile.spokenExclusions,profile.name(i))?VoicePicker.label(a,profile.voices.get(i)):"Read by a person",2);}
         summary("Pacing",SetupProfile.PACE[profile.speechMode]+" · "+profile.wpm+" WPM",3);
         summary("Display",profile.size+" sp · "+profile.countdown+"s countdown · "+SetupProfile.THEMES[profile.color]+(profile.mirror?" · Mirrored":""),4);
         a.gap(body,12);a.add(body,a.text("You'll find Setup in the script library. Script-specific options are always available in Prompt settings.",13,MainActivity.MUTED),-2);

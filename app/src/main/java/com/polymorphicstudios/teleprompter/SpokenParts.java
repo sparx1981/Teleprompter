@@ -5,7 +5,7 @@ import java.util.*;
 /** Explicit assignment: exclusions are stored so newly discovered speakers default to on. */
 final class SpokenParts {
     static final int LEGACY=-1,NONE=0,ALL=1,SPECIFIC=2;
-    static final String[] LABELS={"None","All","Specific parts"};
+    static final String[] LABELS={"None · people read","All · app reads","Specific parts · choose speakers"};
     static boolean speaks(int mode,String excluded,String name){
         if(mode==ALL)return true;
         if(mode!=SPECIFIC)return false;

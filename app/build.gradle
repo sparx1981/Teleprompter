@@ -2,7 +2,8 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.polymorphicstudios.teleprompter'
     compileSdk 35
-    defaultConfig { applicationId 'com.polymorphicstudios.teleprompter'; minSdk 24; targetSdk 35; versionCode 6; versionName '1.4.0'; ndk { abiFilters 'arm64-v8a','armeabi-v7a','x86','x86_64' } }
+    androidResources { noCompress += ["bz2", "zip"] }
+    defaultConfig { applicationId 'com.polymorphicstudios.teleprompter'; minSdk 24; targetSdk 35; versionCode 7; versionName '1.5.0'; ndk { abiFilters 'arm64-v8a','armeabi-v7a','x86','x86_64' } }
     sourceSets.main.assets.srcDir(layout.buildDirectory.dir("generated/speechAssets"))
     packaging { jniLibs { useLegacyPackaging = true }; resources { excludes += ["META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/versions/**"] } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
@@ -56,3 +57,23 @@ tasks.register("prepareSpeechModel") {
     }
 }
 tasks.named("preBuild").configure { dependsOn("prepareSpeechModel", "prepareSherpaRuntime") }
+
+def studioPack = modelDir.map { it.file("studio-voice-pack.tar.bz2") }
+tasks.register("prepareStudioPack") {
+    outputs.file(studioPack)
+    doLast {
+        def f = studioPack.get().asFile
+        f.parentFile.mkdirs()
+        def temp = new File(f.parentFile, "studio-voice-pack.part")
+        new URL("https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2").withInputStream { source ->
+            temp.withOutputStream { sink -> sink << source }
+        }
+        def digest = java.security.MessageDigest.getInstance("SHA-256")
+        temp.withInputStream { stream -> byte[] chunk = new byte[32768]; int n; while ((n = stream.read(chunk)) != -1) digest.update(chunk, 0, n) }
+        if (digest.digest().encodeHex().toString() != "986f8279096a8feeba7debbb229c9d878cb52caed46ad53279b2a0557bf121d7") {
+            temp.delete(); throw new GradleException("Studio voice pack checksum mismatch")
+        }
+        java.nio.file.Files.move(temp.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    }
+}
+tasks.named("preBuild").configure { dependsOn("prepareStudioPack") }

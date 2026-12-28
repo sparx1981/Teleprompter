@@ -47,3 +47,6 @@ was roughly 6–9 seconds per 3–4 second clip (not a mobile benchmark).
 This motivates explicit pre-generation and caching. The APK uses the same release
 and model hash. The Android download, JNI audio playback, recording, microphone
 sharing, AAC multiplexing and visual settings still need real-device QA.
+
+## v1.5.0
+The release packages the pinned model archive and eight generated MP3 previews; the model is extracted locally on first synthesis, with no separate runtime download. Preview uses the actual matching sample rather than waiting for dynamic synthesis. The PCM writer produces standard 16-bit WAV. Local synthesis remains a distinct path from previews and requires Android device validation. A universal APK is about 221 MiB; production distribution should use ABI splits and review Play asset delivery requirements.

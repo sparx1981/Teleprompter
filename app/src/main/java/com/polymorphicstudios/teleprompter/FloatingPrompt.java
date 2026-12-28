@@ -23,7 +23,7 @@ public class FloatingPrompt extends Service {
             Notification.Builder nb=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"floating"):new Notification.Builder(this);
             startForeground(7,nb.setSmallIcon(R.drawable.ic_launcher).setContentTitle("Teleprompter overlay").setContentText("Tap Close to stop the floating prompt").setOngoing(true).addAction(android.R.drawable.ic_menu_close_clear_cancel,"Close",close).build());
             if(panel!=null)remove();
-            Script s=Script.from(new JSONObject(i.getStringExtra("script")));s.voice=false;s.speechMode=0;s.size=Math.min(s.size,32);s.width=100;s.focus=28;
+            Script s=RichText.presentation(Script.from(new JSONObject(i.getStringExtra("script"))),true);s.showSpeakerPhotos=false;s.voice=false;s.speechMode=0;s.size=Math.min(s.size,32);s.width=100;s.focus=28;
             wm=(WindowManager)getSystemService(WINDOW_SERVICE);panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
             GradientDrawable g=new GradientDrawable();g.setColor(0xdd101319);g.setCornerRadius(dp(12));panel.setBackground(g);
             LinearLayout bar=new LinearLayout(this);TextView drag=label("↕ Drag",13);bar.addView(drag,new LinearLayout.LayoutParams(0,dp(44),1));

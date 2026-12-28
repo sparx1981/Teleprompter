@@ -30,12 +30,17 @@ final class PartnerVoice {
         result.sort((a,b)->{int quality=Integer.compare(b.getQuality(),a.getQuality());return quality!=0?quality:a.getName().compareTo(b.getName());});return result;
     }
     void speak(String text,String choice,String speaker,Runnable done){
-        if(NeuralVoice.isNeural(choice)||(choice.equals("auto")&&neural.installed())){
+        if(NeuralVoice.isNeural(choice)||(choice.equals("auto")&&neural.available())){
             String key=NeuralVoice.choiceFor(choice,speaker);
             if(tts!=null)tts.stop();activeId="";completion=null;
             neural.speak(text,key,done,message->{android.widget.Toast.makeText(context,message+" · trying Android voice",android.widget.Toast.LENGTH_LONG).show();speakSystem(text,"auto",speaker,done);});return;
         }
         neural.stop();speakSystem(text,choice,speaker,done);
+    }
+    void preview(String choice,String speaker,Runnable done,java.util.function.Consumer<String> error){
+        stop();
+        if(NeuralVoice.isNeural(choice)||choice.equals("auto"))neural.preview(NeuralVoice.choiceFor(choice,speaker),done,error);
+        else speakSystem("Hello. I am your rehearsal partner. Speak naturally, and take your time.",choice,speaker,done);
     }
     private void speakSystem(String text,String choice,String speaker,Runnable done){
         whenReady(()->{

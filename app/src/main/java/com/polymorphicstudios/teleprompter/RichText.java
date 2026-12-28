@@ -30,6 +30,28 @@ final class RichText {
         }}
         return b;
     }
+    static CharSequence renderPrompt(Script s){
+        SpannableStringBuilder b=render(s.text,s.styles,true);
+        java.util.List<ScriptTokens.Cue> cues=new ScriptTokens(s.text).cues;
+        for(SpeakerColors.Range range:s.speakerRanges){
+            if(range.start<0||range.end>b.length()||range.start>=range.end)continue;
+            int fg=SpeakerColors.enabled(s.speakerColors,range.name)?SpeakerColors.color(range.speaker,s.color):SpeakerColors.foreground(s.color);
+            // Keep the stage cues distinct, but let speaker labels follow the selected theme.
+            boolean cuePart=false;for(ScriptTokens.Cue cue:cues)if(range.start>=cue.start&&range.end<=cue.end&&(cue.seconds==-1||cue.seconds==-2)){cuePart=true;break;}
+            if(range.name||cuePart||SpeakerColors.enabled(s.speakerColors,false)){
+                for(ForegroundColorSpan span:b.getSpans(range.start,range.end,ForegroundColorSpan.class)){
+                    int lo=b.getSpanStart(span),hi=b.getSpanEnd(span);int old=span.getForegroundColor();b.removeSpan(span);
+                    if(lo<range.start)b.setSpan(new ForegroundColorSpan(old),lo,range.start,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    if(hi>range.end)b.setSpan(new ForegroundColorSpan(old),range.end,hi,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+                b.setSpan(new ForegroundColorSpan(fg),range.start,range.end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            if(range.name)for(BackgroundColorSpan span:b.getSpans(range.start,range.end,BackgroundColorSpan.class)){
+                if(span.getBackgroundColor()==0xff243e39)b.removeSpan(span);
+            }
+        }
+        return b;
+    }
     static final class EditorTag extends CharacterStyle {
         final int color; EditorTag(int color){this.color=color;}
         public void updateDrawState(TextPaint paint){paint.bgColor=color;paint.setColor(0xffe2f5f0);}
@@ -44,7 +66,31 @@ final class RichText {
             Script s=Script.from(original.json());Dialogue dialogue=new Dialogue(original.text);
             if(!dialogue.turns.isEmpty()){
                 SpannableStringBuilder source=render(original.text,original.styles,false), result=new SpannableStringBuilder();
-                dialogue.render(fixed&&original.spokenMode>0?"":original.practiceRole,original.partnerCues,original.spokenMode==SpokenParts.LEGACY&&original.partnerSpeak&&!fixed,fixed?(original.spokenMode==SpokenParts.LEGACY?SpokenParts.LEGACY:SpokenParts.NONE):original.spokenMode,original.spokenExclusions,new Dialogue.Output(){public void source(int a,int b){result.append(source,a,b);}public void text(String text){result.append(text);}});
+                dialogue.render(fixed&&original.spokenMode>0?"":original.practiceRole,original.partnerCues,original.spokenMode==SpokenParts.LEGACY&&original.partnerSpeak&&!fixed,fixed?(original.spokenMode==SpokenParts.LEGACY?SpokenParts.LEGACY:SpokenParts.NONE):original.spokenMode,original.spokenExclusions,new Dialogue.Output(){
+                    String name="";
+                    public void speaker(String n){name=n;}
+                    public void source(int a,int b){
+                        int start=result.length();result.append(source,a,b);
+                        if(!name.isEmpty()){
+                            int cursor=start;
+                            for(ScriptTokens.Cue cue:new ScriptTokens(source.subSequence(a,b).toString()).cues){
+                                if(start+cue.start>cursor)s.speakerRanges.add(new SpeakerColors.Range(cursor,start+cue.start,name,false));
+                                cursor=start+cue.end;
+                            }
+                            if(cursor<result.length())s.speakerRanges.add(new SpeakerColors.Range(cursor,result.length(),name,false));
+                        }
+                    }
+                    public void text(String text){
+                        int start=result.length();result.append(text);
+                        if(name.isEmpty()||!(text.startsWith("[CUE: ")||text.startsWith("[SAY: ")))return;
+                        int end=text.indexOf(']');if(end<0)return;
+                        int split=text.startsWith("[SAY: ")?text.indexOf('|'):text.indexOf(": ",6);
+                        if(split<0||split>end)split=end;
+                        // Apply the selected theme to the whole context/speech cue, with independent name and dialogue colours.
+                        s.speakerRanges.add(new SpeakerColors.Range(start,start+split+(split==end?1:0),name,true));
+                        if(split<end)s.speakerRanges.add(new SpeakerColors.Range(start+split,start+end+1,name,false));
+                    }
+                });
                 s.text=result.toString();s.styles=serialize(result);
             }
             if(fixed){s.speechMode=0;s.voice=false;}return s;

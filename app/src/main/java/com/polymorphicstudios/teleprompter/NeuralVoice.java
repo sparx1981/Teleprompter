@@ -8,98 +8,101 @@ import com.k2fsa.sherpa.onnx.*;
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream;
 import org.apache.commons.compress.archivers.tar.*;
 import java.io.*;
-import java.net.*;
+import android.media.AudioAttributes;
+import android.util.Base64;
+import android.util.Log;
 import java.security.MessageDigest;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.Consumer;
 
-/** Optional Kokoro inference. Only a known, verified model is accepted; all synthesis is local. */
+/** Bundled Studio inference and immediate, genuine voice samples. */
 final class NeuralVoice {
-    static final String PREFIX="kokoro:", MODEL_URL="https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2";
-    static final String SHA="986f8279096a8feeba7debbb229c9d878cb52caed46ad53279b2a0557bf121d7";
+    static final String PREFIX="kokoro:", ASSET="studio-voice-pack.tar.bz2";
     static final int[] IDS={21,22,26,27,3,16,2,11};
     static final String[] NAMES={"Emma · Female · British","Isabella · Female · British","George · Male · British","Lewis · Male · British","Heart · Female · American","Michael · Male · American","Bella · Female · American","Adam · Male · American"};
     static final String[] FILES={"model.int8.onnx","voices.bin","tokens.txt","lexicon-gb-en.txt","lexicon-us-en.txt"};
     final Context context;final File pack,cache;final ExecutorService executor=Executors.newSingleThreadExecutor();
-    final Handler main=new Handler(Looper.getMainLooper());volatile long generation;volatile boolean installing,closed;
+    final Handler main=new Handler(Looper.getMainLooper());volatile long generation;volatile boolean closed;
     private OfflineTts engine;private boolean british;private Set<String> words;private MediaPlayer player;
-    NeuralVoice(Context context){this.context=context.getApplicationContext();pack=new File(context.getFilesDir(),"kokoro-int8-v1");cache=new File(context.getCacheDir(),"kokoro-audio");}
-    boolean installed(){if(!new File(pack,"verified").isFile())return false;for(String f:FILES)if(!new File(pack,f).isFile())return false;return true;}
+    NeuralVoice(Context context){this.context=context.getApplicationContext();pack=new File(context.getFilesDir(),"studio-voices-v1");cache=new File(context.getCacheDir(),"studio-audio");}
+    boolean available(){return true;} // Required build asset; no network or separate user action.
+    boolean installed(){if(!new File(pack,"verified").isFile())return false;for(String f:FILES)if(!new File(pack,f).isFile()||new File(pack,f).length()==0)return false;return true;}
     static boolean isNeural(String key){return key!=null&&key.startsWith(PREFIX);}
     static int id(String key){try{return Integer.parseInt(key.substring(PREFIX.length()));}catch(Exception e){return -1;}}
     static String label(String key){int id=id(key);for(int i=0;i<IDS.length;i++)if(IDS[i]==id)return "Studio · "+NAMES[i];return "Studio voice";}
-    void install(Consumer<String> status,Consumer<Boolean> complete){
-        if(installed()){complete.accept(true);return;}if(installing)return;installing=true;
-        executor.execute(()->{
-            File archive=new File(context.getCacheDir(),"kokoro-download.part"),temp=new File(context.getFilesDir(),"kokoro-install.part");
-            boolean success=false;
-            try{
-                OfflineSpeech.delete(temp);if(!temp.mkdirs())throw new IOException("Could not prepare model storage");
-                if(temp.getUsableSpace()<340L*1024*1024)throw new IOException("At least 340 MB free storage is required");
-                MessageDigest digest=MessageDigest.getInstance("SHA-256");HttpsDownload download=new HttpsDownload(MODEL_URL);long total=0,last=0;
-                try(InputStream in=download.stream;OutputStream out=new FileOutputStream(archive)){
-                    byte[] b=new byte[32768];int count;while((count=in.read(b))!=-1){if(closed)throw new IOException("Download cancelled");total+=count;if(total>180L*1024*1024)throw new IOException("Unexpected model size");out.write(b,0,count);digest.update(b,0,count);
-                        if(total-last>2*1024*1024){last=total;long number=total;main.post(()->status.accept("Downloading voice pack · "+number/1048576+" MB"));}}
-                }finally{download.connection.disconnect();}
-                StringBuilder hex=new StringBuilder();for(byte b:digest.digest())hex.append(String.format(Locale.ROOT,"%02x",b&255));if(!SHA.equals(hex.toString()))throw new IOException("Model checksum mismatch");
-                main.post(()->status.accept("Verifying and installing…"));
-                // Only allow-list model files, never extract executable paths or the legacy phonemizer data.
-                Set<String> expected=new HashSet<>(Arrays.asList(FILES));try(TarArchiveInputStream tar=new TarArchiveInputStream(new BZip2CompressorInputStream(new BufferedInputStream(new FileInputStream(archive))))){
-                    TarArchiveEntry entry;byte[] buffer=new byte[32768];long unpacked=0;while((entry=tar.getNextTarEntry())!=null){
-                        if(closed)throw new IOException("Download cancelled");String path=entry.getName();String name=path.substring(path.lastIndexOf('/')+1);
-                        if(!entry.isFile()||!expected.remove(name))continue;
-                        try(OutputStream out=new FileOutputStream(new File(temp,name))){int n;while((n=tar.read(buffer))!=-1){unpacked+=n;if(unpacked>280L*1024*1024)throw new IOException("Invalid model archive");out.write(buffer,0,n);}}
-                    }
+    private void ensurePack() throws IOException {
+        if(installed())return;
+        File temp=new File(context.getFilesDir(),"studio-install.part");
+        try {
+            OfflineSpeech.delete(temp);
+            if(!temp.mkdirs()||temp.getUsableSpace()<165L*1024*1024)throw new IOException("Free at least 165 MB to prepare Studio voices.");
+            Set<String> expected=new HashSet<>(Arrays.asList(FILES));
+            try(TarArchiveInputStream tar=new TarArchiveInputStream(new BZip2CompressorInputStream(new BufferedInputStream(context.getAssets().open(ASSET))))){
+                TarArchiveEntry entry;byte[] buffer=new byte[65536];long unpacked=0;
+                while((entry=tar.getNextTarEntry())!=null){
+                    if(closed)throw new IOException("Preparation cancelled");
+                    String path=entry.getName(),name=path.substring(path.lastIndexOf('/')+1);
+                    if(!entry.isFile()||!expected.remove(name))continue;
+                    try(OutputStream out=new FileOutputStream(new File(temp,name))){int n;while((n=tar.read(buffer))!=-1){unpacked+=n;if(unpacked>280L*1024*1024)throw new IOException("Invalid voice pack");out.write(buffer,0,n);}}
+                    if(expected.isEmpty())break;
                 }
-                if(!expected.isEmpty())throw new IOException("Missing model files: "+expected);
-                if(!new File(temp,"verified").createNewFile())throw new IOException("Cannot mark pack verified");
-                OfflineSpeech.delete(pack);if(!temp.renameTo(pack))throw new IOException("Cannot activate pack");success=true;
-            }catch(Throwable e){String message=e.getMessage();main.post(()->status.accept("Installation failed: "+message));}
-            finally{archive.delete();OfflineSpeech.delete(temp);installing=false;boolean result=success;main.post(()->complete.accept(result));}
-        });
+            }
+            if(!expected.isEmpty()||!new File(temp,"verified").createNewFile())throw new IOException("Incomplete voice pack");
+            OfflineSpeech.delete(pack);if(!temp.renameTo(pack))throw new IOException("Could not prepare voices");
+            // Remove deprecated downloaded copy only once the bundled replacement is ready.
+            OfflineSpeech.delete(new File(context.getFilesDir(),"kokoro-int8-v1"));
+            OfflineSpeech.delete(new File(context.getCacheDir(),"kokoro-audio"));
+        }finally{OfflineSpeech.delete(temp);}
     }
-    private static final class HttpsDownload {
-        final HttpURLConnection connection;final InputStream stream;
-        HttpsDownload(String path)throws IOException{
-            URL url=new URL(path);
-            for(int i=0;i<6;i++){
-                if(!"https".equals(url.getProtocol()))throw new IOException("Insecure model URL");
-                HttpURLConnection c=(HttpURLConnection)url.openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(20000);c.setReadTimeout(45000);int code=c.getResponseCode();
-                if(code>=300&&code<400){String location=c.getHeaderField("Location");c.disconnect();if(location==null)throw new IOException("Missing model redirect");url=new URL(url,location);continue;}
-                if(code!=200){c.disconnect();throw new IOException("Download HTTP "+code);}
-                connection=c;stream=c.getInputStream();return;
-            }throw new IOException("Too many redirects");
-        }
+    void preview(String key,Runnable done,Consumer<String> error){
+        stop();long g=generation;int sid=id(key);
+        // Actual samples of the eight included voices. No model initialization or network needed.
+        try{
+            File file=new File(context.getCacheDir(),"studio-preview-"+sid+".mp3");
+            try(InputStream in=new android.util.Base64InputStream(context.getAssets().open("studio-previews/"+sid+".b64"),Base64.DEFAULT);
+                OutputStream out=new FileOutputStream(file)){byte[] buffer=new byte[4096];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);}
+            play(file,g,done,error);
+        }catch(Exception e){Log.e("StudioVoice","Preview failed",e);error.accept("Unable to play preview. Check media volume and try again.");}
+    }
+    private void play(File wav,long g,Runnable done,Consumer<String> error){
+        if(g!=generation||closed)return;
+        try{
+            releasePlayer();MediaPlayer m=new MediaPlayer();player=m;
+            m.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            m.setDataSource(wav.getPath());
+            m.setOnPreparedListener(p->{if(player==m&&g==generation)m.start();});
+            m.setOnCompletionListener(p->{if(player==m){releasePlayer();done.run();}});
+            m.setOnErrorListener((p,w,e)->{if(player==m){releasePlayer();error.accept("Could not play Studio voice. Check media volume.");}return true;});
+            m.prepareAsync();
+        }catch(Exception e){Log.e("StudioVoice","Playback failed",e);releasePlayer();error.accept("Could not play Studio voice.");}
     }
     void speak(String text,String key,Runnable done,Consumer<String> error){
         stop();final long g=generation;final int sid=id(key);
-        if(!installed()||!Arrays.stream(IDS).anyMatch(x->x==sid)){error.accept("Studio voice pack not installed");return;}
+        if(!Arrays.stream(IDS).anyMatch(x->x==sid)){error.accept("Studio voice unavailable");return;}
         executor.execute(()->{
             try{
-                if(closed||generation!=g)return;
+                if(closed||generation!=g)return;ensurePack();
                 File wav=prepareWav(text,key,sid,g);
-                main.post(()->{if(g!=generation||closed)return;try{
-                    MediaPlayer m=new MediaPlayer();player=m;m.setDataSource(wav.getPath());m.setOnCompletionListener(p->{if(player==m){releasePlayer();done.run();}});m.setOnErrorListener((p,w,e)->{if(player==m){releasePlayer();error.accept("Could not play studio voice");}return true;});m.prepare();m.start();
-                }catch(Exception e){releasePlayer();error.accept("Could not play studio voice");}});
-            }catch(Throwable e){main.post(()->{if(generation==g&&!closed)error.accept(e instanceof IOException?e.getMessage():"Studio voice unavailable: "+e.getClass().getSimpleName());});}
+                main.post(()->play(wav,g,done,error));
+            }catch(Throwable e){Log.e("StudioVoice","Synthesis failed",e);main.post(()->{if(generation==g&&!closed)error.accept(e instanceof IOException?e.getMessage():"Studio voice could not generate this line.");});}
         });
     }
     static String choiceFor(String choice,String speaker){
         return choice.equals("auto")?PREFIX+IDS[Math.floorMod(speaker.toLowerCase(Locale.ROOT).hashCode(),IDS.length)]:choice;
     }
     private File prepareWav(String text,String key,int sid,long g)throws Exception{
-                cache.mkdirs();String hash=LinkedRevision.hash("2.0.4:"+key+":"+text);File wav=new File(cache,hash+".wav");
+                ensurePack();cache.mkdirs();String hash=LinkedRevision.hash("2.0.4:"+key+":"+text);File wav=new File(cache,hash+".wav");
                 if(!wav.isFile()){
                     boolean gb=sid>=20&&sid<=27;
                     if(engine==null||british!=gb){if(engine!=null)engine.release();engine=null;
                         OfflineTtsKokoroModelConfig k=new OfflineTtsKokoroModelConfig();k.setModel(new File(pack,FILES[0]).getPath());k.setVoices(new File(pack,FILES[1]).getPath());k.setTokens(new File(pack,FILES[2]).getPath());k.setLexicon(new File(pack,gb?FILES[3]:FILES[4]).getPath());
                         OfflineTtsModelConfig model=new OfflineTtsModelConfig();model.setKokoro(k);model.setNumThreads(Math.min(4,Math.max(1,Runtime.getRuntime().availableProcessors()/2)));OfflineTtsConfig cfg=new OfflineTtsConfig();cfg.setModel(model);engine=new OfflineTts(null,cfg);british=gb;words=loadLexicon(new File(pack,gb?FILES[3]:FILES[4]));
                     }
-                    if(!knownWords(text,words))throw new IOException("Unsupported pronunciation in Studio lexicon");
+                    if(!knownWords(text,words))throw new IOException("Some words need an alternative pronunciation");
                     GeneratedAudio generated=engine.generate(text,sid,1f);if(generation!=g||closed)throw new IOException("Preparation cancelled");
                     float[] samples=generated.getSamples();if(samples==null||samples.length<100||!validAudio(samples))throw new IOException("Invalid generated speech");
-                    File temp=new File(cache,hash+".part.wav");if(!generated.save(temp.getPath())||!temp.renameTo(wav)){temp.delete();throw new IOException("Cannot cache generated speech");}
+                    File temp=new File(cache,hash+".part.wav");writeWav(temp,samples,generated.getSampleRate());if(!temp.renameTo(wav)){temp.delete();throw new IOException("Cannot cache generated speech");}
                     trimCache(wav);
                 }
         return wav;
@@ -113,6 +116,14 @@ final class NeuralVoice {
             }
             int r=ready,k=skipped;main.post(()->{if(g==generation&&!closed)finished.accept(r+" lines prepared"+(k>0?" · "+k+" will use fallback or retry":""));});
         });
+    }
+    static void writeWav(File file,float[] samples,int rate)throws IOException{
+        if(rate<8000||rate>48000)throw new IOException("Invalid sample rate");
+        try(DataOutputStream out=new DataOutputStream(new BufferedOutputStream(new FileOutputStream(file)))){
+            int size=samples.length*2;
+            out.writeBytes("RIFF");out.writeInt(Integer.reverseBytes(size+36));out.writeBytes("WAVEfmt ");out.writeInt(Integer.reverseBytes(16));out.writeShort(Short.reverseBytes((short)1));out.writeShort(Short.reverseBytes((short)1));out.writeInt(Integer.reverseBytes(rate));out.writeInt(Integer.reverseBytes(rate*2));out.writeShort(Short.reverseBytes((short)2));out.writeShort(Short.reverseBytes((short)16));out.writeBytes("data");out.writeInt(Integer.reverseBytes(size));
+            for(float sample:samples)out.writeShort(Short.reverseBytes((short)(Math.max(-1f,Math.min(1f,sample))*32767)));
+        }
     }
     static Set<String> loadLexicon(File file)throws IOException{
         Set<String> result=new HashSet<>();try(BufferedReader input=new BufferedReader(new InputStreamReader(new FileInputStream(file),java.nio.charset.StandardCharsets.UTF_8))){String line;while((line=input.readLine())!=null){int split=line.indexOf(' ');if(split>0)result.add(line.substring(0,split).toLowerCase(Locale.ROOT));}}return result;

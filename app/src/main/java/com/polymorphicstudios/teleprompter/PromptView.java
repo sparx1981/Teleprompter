@@ -17,8 +17,9 @@ final class PromptView extends View {
     long last=0, countdownEnd=0, elapsed=0, cueUntil=0;
     boolean playing=false, dragged=false, audible=true, finished=false, transparent=false, wordFollow=false;
     String activeCue="";
+    final java.util.Map<String,Bitmap> speakerPhotos=new java.util.HashMap<>();
     Runnable changed; java.util.function.Consumer<String> partnerLine;
-    PromptView(Context c,Script script){super(c);s=script;tokens=new ScriptTokens(s.text);initial=s.progress;wordFollow=s.speechMode==2;setFocusable(true);setContentDescription("Teleprompter. Tap to play or pause, drag to scroll.");}
+    PromptView(Context c,Script script){super(c);s=script;tokens=new ScriptTokens(s.text);initial=s.progress;wordFollow=s.speechMode==2;if(s.showSpeakerPhotos)for(SpeakerColors.Range range:s.speakerRanges)if(!speakerPhotos.containsKey(range.speaker)){Bitmap image=SpeakerPhotos.read(c,s,range.speaker);speakerPhotos.put(range.speaker,image);}setFocusable(true);setContentDescription("Teleprompter. Tap to play or pause, drag to scroll.");}
     float dp(float n){return n*getResources().getDisplayMetrics().density;}
     float sp(float n){return n*getResources().getDisplayMetrics().scaledDensity;}
     int fg(){return s.color==1?0xffffe0a0:s.color==2?0xff171b20:0xfff4f7fa;}
@@ -27,7 +28,7 @@ final class PromptView extends View {
         float fraction=layout==null?initial:progress();
         int w=Math.max(1,Math.round(getWidth()*s.width/100f-dp(30)));
         textPaint.setColor(fg());textPaint.setTextSize(sp(s.size));textPaint.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
-        CharSequence rich=RichText.render(s.text,s.styles,true);
+        CharSequence rich=RichText.renderPrompt(s);
         layout=StaticLayout.Builder.obtain(rich,0,rich.length(),textPaint,w)
             .setAlignment(s.center?Layout.Alignment.ALIGN_CENTER:Layout.Alignment.ALIGN_NORMAL)
             .setLineSpacing(dp(2),1+s.spacing/100f).setIncludePad(false).build();
@@ -148,6 +149,19 @@ final class PromptView extends View {
             p.setColor(0xbb000000);c.drawRect(0,0,getWidth(),getHeight(),p);p.setColor(0xff83e8ca);p.setTextAlign(Paint.Align.CENTER);
             if(count>0||cueUntil>now){p.setTextSize(sp(84));c.drawText(""+(count>0?count:(int)Math.ceil((cueUntil-now)/1000.0)),getWidth()/2f,getHeight()/2f,p);}
             p.setTextSize(sp(14));c.drawText(count>0?"GET READY":cueUntil>now?"TIMED PAUSE":"PAUSED · TAP TO CONTINUE",getWidth()/2f,getHeight()/2f+dp(32),p);
+        }
+        if(s.showSpeakerPhotos&&count==0&&!speakerPhotos.isEmpty()&&getHeight()>dp(140)){
+            int position=charAt(offset);String speaker="";
+            for(SpeakerColors.Range range:s.speakerRanges){if(range.start>position)break;if(position>=range.start&&position<range.end)speaker=range.speaker;}
+            if(cueUntil==Long.MAX_VALUE&&activeCue.contains("|"))speaker=activeCue.substring(0,activeCue.indexOf('|'));
+            Bitmap image=speakerPhotos.get(speaker);
+            if(image!=null){
+                float size=dp(getWidth()>dp(600)?52:40),x=getWidth()-size-dp(12),y=dp(42);
+                c.save();c.scale(s.mirror?-1:1,s.flip?-1:1,getWidth()/2f,getHeight()/2f);
+                RectF rect=new RectF(x,y,x+size,y+size);Path clip=new Path();clip.addOval(rect,Path.Direction.CW);
+                c.save();c.clipPath(clip);p.setColor(Color.WHITE);p.setFilterBitmap(true);c.drawBitmap(image,null,rect,p);c.restore();
+                p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(SpeakerColors.color(speaker,s.color));c.drawOval(rect,p);p.setStyle(Paint.Style.FILL);c.restore();
+            }
         }
         if(playing)postInvalidateOnAnimation();
         if(now-lastNotify>180||finished){lastNotify=now;notifyChange();}

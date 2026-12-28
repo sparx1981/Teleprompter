@@ -24,7 +24,8 @@ final class VoicePicker {
         return saved.isEmpty()?"Installed voice · "+key:saved;
     }
     static void choose(MainActivity a,String name,String current,Consumer<String> selected){
-        PartnerVoice engine=a.partner();engine.whenReady(()->{
+        PartnerVoice engine=a.partner();boolean[] opened={false};Runnable open=()->{
+            if(opened[0])return;opened[0]=true;
             if(a.isFinishing())return;List<Voice> voices=engine.voices();
             ArrayList<String> keys=new ArrayList<>(), labels=new ArrayList<>();keys.add("auto");labels.add("Automatic · best available offline voices");
             Map<String,Integer> counts=new HashMap<>();
@@ -37,15 +38,22 @@ final class VoicePicker {
             }
             // Preserve previously chosen pitch profiles without pretending they are genders.
             keys.add("lower");labels.add("Lower pitch · automatic");keys.add("higher");labels.add("Higher pitch · automatic");
-            if(engine.neural.installed())for(int i=0;i<NeuralVoice.IDS.length;i++){keys.add(NeuralVoice.PREFIX+NeuralVoice.IDS[i]);labels.add("Studio · "+NeuralVoice.NAMES[i]);}
+            if(engine.neural.available())for(int i=0;i<NeuralVoice.IDS.length;i++){keys.add(NeuralVoice.PREFIX+NeuralVoice.IDS[i]);labels.add("Studio · "+NeuralVoice.NAMES[i]);}
             int[] index={Math.max(0,keys.indexOf(current))};
             LinearLayout box=a.col();box.setPadding(a.d(18),a.d(10),a.d(18),a.d(10));
-            a.add(box,a.text("Preview a voice. Studio voices use the optional offline Kokoro model; Android voices use installed voice packs.",13,MainActivity.MUTED),-2);
-            if(!engine.neural.installed())a.add(box,a.button("Download Studio voices (~127 MB)",false,()->installStudio(a,engine,()->a.toast("Studio voices installed. Close and reopen this voice picker."))),-2);
+            a.add(box,a.text("Listen to a sample of each voice. Studio voices are included and work entirely offline.",13,MainActivity.MUTED),-2);
             Spinner picker=new Spinner(a);picker.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,labels));picker.setSelection(index[0]);a.add(box,picker,64);
             Spinner gender=new Spinner(a);String[] genders={"Unlabelled","Female","Male","Other / neutral"};gender.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,genders));a.add(box,a.text("Voice label (confirm by listening)",13,MainActivity.MUTED),-2);a.add(box,gender,48);
-            picker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,android.view.View v,int pos,long id){index[0]=pos;String key=keys.get(pos);boolean real=pos>0&&pos<=voices.size();gender.setEnabled(real);gender.setSelection(Math.max(0,Arrays.asList(genders).indexOf(a.getPreferences(0).getString("voiceGender:"+key,"Unlabelled"))));}});
-            a.add(box,a.button("▶ Preview voice",false,()->engine.speak("Hello. I'm your rehearsal partner. Let's take it from the top, at a natural speaking pace.",keys.get(index[0]),name,()->{})),-2);
+
+            TextView previewStatus=a.text("Ready to preview",13,MainActivity.MUTED);
+            TextView[] previewButton={null};boolean[] playing={false};
+            Runnable reset=()->{playing[0]=false;previewButton[0].setText("▶ Preview voice");previewStatus.setText("Ready to preview");};
+            previewButton[0]=a.button("▶ Preview voice",false,()->{
+                if(playing[0]){engine.stop();reset.run();return;}
+                playing[0]=true;previewButton[0].setText("■ Stop preview");previewStatus.setText("Playing sample · check media volume");
+                engine.preview(keys.get(index[0]),name,reset,message->{reset.run();previewStatus.setText(message);});
+            });a.add(box,previewButton[0],-2);a.add(box,previewStatus,-2);
+            picker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,android.view.View v,int pos,long id){if(index[0]!=pos){engine.stop();reset.run();}index[0]=pos;String key=keys.get(pos);boolean real=pos>0&&pos<=voices.size();gender.setEnabled(real);gender.setSelection(Math.max(0,Arrays.asList(genders).indexOf(a.getPreferences(0).getString("voiceGender:"+key,"Unlabelled"))));}});
             AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Voice for "+name).setView(box).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
                 String key=keys.get(index[0]);if(index[0]>0&&index[0]<=voices.size()){
                     String old=a.getPreferences(0).getString("voiceLabel:"+key,"");
@@ -55,14 +63,6 @@ final class VoicePicker {
                 }selected.accept(key);
             }).create();
             dialog.setOnDismissListener(d->engine.stop());dialog.show();
-        });
-    }
-    static void installStudio(MainActivity a,PartnerVoice engine,Runnable success){
-        if(engine.neural.installing){a.toast("Studio voices are downloading");return;}
-        new AlertDialog.Builder(a).setTitle("Download offline Studio voices?").setMessage("About 127 MB download, and up to 340 MB temporary free space. This downloads Kokoro model files from GitHub; all script speech is generated on the device. No API keys or subscriptions.").setNegativeButton("Cancel",null).setPositiveButton("Download",(d,w)->{
-            ProgressDialog progress=ProgressDialog.show(a,"Studio voice pack","Connecting…",true,false);
-            final String[] last={"Could not install the voice pack"};
-            engine.neural.install(message->{last[0]=message;if(!a.isFinishing())progress.setMessage(message);},ok->{if(!a.isFinishing()){progress.dismiss();if(ok)success.run();else a.toast(last[0]);}});
-        }).show();
+        };engine.whenReady(open);new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(open,800);
     }
 }

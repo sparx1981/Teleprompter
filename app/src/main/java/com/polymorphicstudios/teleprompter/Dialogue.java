@@ -33,7 +33,7 @@ final class Dialogue {
             turns.add(new Turn(n,start,end));
         }
     }
-    interface Output {void source(int start,int end);void text(String text);}
+    interface Output {void source(int start,int end);void text(String text);default void speaker(String name){} }
     void render(String role,boolean context,Output out){render(role,context,false,out);}
     void render(String role,boolean context,boolean speak,Output out){
         render(role,context,speak,SpokenParts.LEGACY,"[]",out);
@@ -46,6 +46,7 @@ final class Dialogue {
         if(preambleEnd>0&&!source.substring(0,preambleEnd).trim().isEmpty()){out.source(0,preambleEnd);out.text("\n\n");}
         boolean otherSinceOwn=false, wroteOwn=false;
         for(Turn turn:turns){
+            out.speaker(turn.name);
             boolean auto=assigned?SpokenParts.speaks(mode,excluded,turn.name):mode==SpokenParts.LEGACY&&speak&&!all&&!turn.name.equals(role);
             if(!auto&&(all||turn.name.equals(role))){
                 if(!all&&context&&!speak&&otherSinceOwn){out.text("[PAUSE]\n");otherSinceOwn=false;}

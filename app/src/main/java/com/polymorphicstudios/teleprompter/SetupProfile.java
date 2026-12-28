@@ -61,7 +61,7 @@ final class SetupProfile {
         JSONObject mapped=new JSONObject();
         try{
             for(String name:d.speakers)for(int i=0;i<names.size();i++)if(name.equalsIgnoreCase(name(i))){
-                mapped.put(name,voices.get(i));if(i==role)s.practiceRole=name;
+                mapped.put(name,voices.get(i));if(i==role&&(spokenMode==SpokenParts.NONE||spokenMode==SpokenParts.LEGACY))s.practiceRole=name;
             }
             // Save the configured cast voices as defaults even in a blank script.
             for(int i=0;i<names.size();i++)if(!mapped.has(name(i)))mapped.put(name(i),voices.get(i));
