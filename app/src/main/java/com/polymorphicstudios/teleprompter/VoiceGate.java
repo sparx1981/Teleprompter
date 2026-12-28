@@ -3,7 +3,8 @@ import android.media.*;
 final class VoiceGate {
     volatile boolean active, speaking;
     private AudioRecord recorder; private Thread thread;
-    boolean start(){
+    boolean start(android.content.Context context){
+        if(context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED)return false;
         try{
             int n=AudioRecord.getMinBufferSize(16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
             if(n<=0)return false;

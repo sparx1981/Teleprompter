@@ -31,6 +31,7 @@ final class OfflineSpeech {
             while(!closed){
                 if(!listening){try{Thread.sleep(80);}catch(InterruptedException ignored){}continue;}
                 int gen=generation;
+                if(context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED)throw new SecurityException("Microphone permission revoked");
                 AudioRecord audio=new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,Math.max(min,8192));
                 active=audio;
                 try{

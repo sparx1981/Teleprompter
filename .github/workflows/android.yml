@@ -13,7 +13,14 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: gradle :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+      - name: Show lint findings
+        if: always()
+        run: |
+          if [ -f app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt ]; then
+            cat app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
+          fi
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: Teleprompter-APK
           path: app/build/outputs/apk/debug/app-debug.apk
