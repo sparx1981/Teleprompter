@@ -33,21 +33,26 @@ final class Dialogue {
     interface Output {void source(int start,int end);void text(String text);}
     void render(String role,boolean context,Output out){render(role,context,false,out);}
     void render(String role,boolean context,boolean speak,Output out){
+        render(role,context,speak,SpokenParts.LEGACY,"[]",out);
+    }
+    void render(String role,boolean context,boolean speak,int mode,String excluded,Output out){
         if(turns.isEmpty()){out.source(0,source.length());return;}
-        boolean all=role==null||role.isEmpty()||!speakers.contains(role);
+        boolean assigned=mode==SpokenParts.ALL||mode==SpokenParts.SPECIFIC;
+        boolean all=assigned||role==null||role.isEmpty()||!speakers.contains(role);
         // Preamble is a visual cue in role mode; all-speaker mode retains it as ordinary text.
         Matcher first=EXPLICIT.matcher(source);if(!first.find())first=SIMPLE.matcher(source);
         if(first.find(0)&&first.start()>0&&!source.substring(0,first.start()).trim().isEmpty()&&all){out.source(0,first.start());out.text("\n\n");}
         boolean otherSinceOwn=false, wroteOwn=false;
         for(Turn turn:turns){
-            if(all||turn.name.equals(role)){
+            boolean auto=assigned?SpokenParts.speaks(mode,excluded,turn.name):mode==SpokenParts.LEGACY&&speak&&!all&&!turn.name.equals(role);
+            if(!auto&&(all||turn.name.equals(role))){
                 if(!all&&context&&!speak&&otherSinceOwn){out.text("[PAUSE]\n");otherSinceOwn=false;}
                 if(all)out.text("[CUE: "+safe(turn.name)+"]\n");
                 out.source(turn.start,turn.end);out.text("\n\n");wroteOwn=true;
-            }else if(context||speak){
-                String speech=source.substring(turn.start,turn.end).replaceAll("\\s+"," ").trim();
-                String label=speak?speech:turn.name+": "+speech;
-                for(int i=0;i<label.length();){int end=Math.min(label.length(),i+90);if(end<label.length()){int space=label.lastIndexOf(' ',end);if(space>i)end=space;}out.text((speak?"[SAY: "+safe(turn.name).replace("|"," ")+"|":"[CUE: ")+safe(label.substring(i,end).trim())+"]\n");i=end;while(i<label.length()&&label.charAt(i)==' ')i++;}
+            }else if(context||auto){
+                String speech=ScriptTokens.CUE.matcher(source.substring(turn.start,turn.end)).replaceAll("").replaceAll("\\s+"," ").trim();
+                String label=auto?speech:turn.name+": "+speech;
+                for(int i=0;i<label.length();){int end=Math.min(label.length(),i+90);if(end<label.length()){int space=label.lastIndexOf(' ',end);if(space>i)end=space;}out.text((auto?"[SAY: "+safe(turn.name).replace("|"," ")+"|":"[CUE: ")+safe(label.substring(i,end).trim())+"]\n");i=end;while(i<label.length()&&label.charAt(i)==' ')i++;}
                 out.text("\n");otherSinceOwn=true;
             }
         }

@@ -5,6 +5,7 @@ import java.util.UUID;
 
 final class Script {
     String id=UUID.randomUUID().toString(), title="Untitled script", text="", source="", styles="[]", practiceRole="";
+    int spokenMode=SpokenParts.LEGACY; String spokenExclusions="[]";
     boolean partnerCues=true,partnerSpeak=false; String partnerVoices="{}";
     long modified=System.currentTimeMillis();
     int speechMode=0; // 0 fixed, 1 silence aware, 2 offline word-follow
@@ -14,7 +15,7 @@ final class Script {
     int runs=0; long lastSeconds=0;
     JSONObject json() throws Exception {
         JSONObject o=new JSONObject();
-        o.put("id",id).put("title",title).put("text",text).put("source",source).put("styles",styles).put("practiceRole",practiceRole).put("partnerCues",partnerCues).put("partnerSpeak",partnerSpeak).put("partnerVoices",partnerVoices).put("speechMode",speechMode).put("modified",modified)
+        o.put("id",id).put("title",title).put("text",text).put("source",source).put("styles",styles).put("practiceRole",practiceRole).put("partnerCues",partnerCues).put("partnerSpeak",partnerSpeak).put("spokenMode",spokenMode).put("spokenExclusions",spokenExclusions).put("partnerVoices",partnerVoices).put("speechMode",speechMode).put("modified",modified)
             .put("wpm",wpm).put("size",size).put("width",width).put("spacing",spacing).put("countdown",countdown)
             .put("focus",focus).put("color",color).put("mirror",mirror).put("flip",flip).put("loop",loop)
             .put("center",center).put("pinned",pinned).put("voice",voice).put("progress",progress).put("runs",runs).put("lastSeconds",lastSeconds);
@@ -22,7 +23,7 @@ final class Script {
     }
     static Script from(JSONObject o) {
         Script s=new Script();
-        s.id=o.optString("id",s.id); s.title=o.optString("title",s.title); s.text=o.optString("text"); s.source=o.optString("source");s.styles=o.optString("styles","[]");s.practiceRole=o.optString("practiceRole","");s.partnerCues=o.optBoolean("partnerCues",true);s.partnerSpeak=o.optBoolean("partnerSpeak");s.partnerVoices=o.optString("partnerVoices","{}");s.speechMode=clamp(o.optInt("speechMode",o.optBoolean("voice")?1:0),0,2);
+        s.id=o.optString("id",s.id); s.title=o.optString("title",s.title); s.text=o.optString("text"); s.source=o.optString("source");s.styles=o.optString("styles","[]");s.practiceRole=o.optString("practiceRole","");s.partnerCues=o.optBoolean("partnerCues",true);s.partnerSpeak=o.optBoolean("partnerSpeak");s.spokenMode=clamp(o.optInt("spokenMode",-1),-1,2);s.spokenExclusions=o.optString("spokenExclusions","[]");s.partnerVoices=o.optString("partnerVoices","{}");s.speechMode=clamp(o.optInt("speechMode",o.optBoolean("voice")?1:0),0,2);
         s.modified=o.optLong("modified",s.modified); s.wpm=clamp(o.optInt("wpm",130),40,300); s.size=clamp(o.optInt("size",38),18,100);
         s.width=clamp(o.optInt("width",85),40,100); s.spacing=clamp(o.optInt("spacing",35),0,100);
         s.countdown=clamp(o.optInt("countdown",3),0,10); s.focus=clamp(o.optInt("focus",40),20,70); s.color=clamp(o.optInt("color",0),0,2);

@@ -10,6 +10,7 @@ final class SetupProfile {
     static final String[] PLAYBACK={"Show other speakers as cues","Read other speakers aloud","My lines only"};
     static final String[] THEMES={"White on black","Amber on black","Black on cream"};
     boolean multi=false, mirror=false, center=false;
+    int spokenMode=SpokenParts.LEGACY; String spokenExclusions="[]";
     int role=0, playback=0, speechMode=0, wpm=130, size=38, countdown=3, color=0;
     final ArrayList<String> names=new ArrayList<>();
     final ArrayList<String> voices=new ArrayList<>();
@@ -36,7 +37,7 @@ final class SetupProfile {
     JSONObject json() throws JSONException {
         JSONObject o=new JSONObject();JSONArray array=new JSONArray();
         for(int i=0;i<names.size();i++)array.put(new JSONObject().put("name",names.get(i)).put("voice",voices.get(i)));
-        return o.put("multi",multi).put("cast",array).put("role",role).put("playback",playback)
+        return o.put("multi",multi).put("cast",array).put("role",role).put("playback",playback).put("spokenMode",spokenMode).put("spokenExclusions",spokenExclusions)
             .put("speechMode",speechMode).put("wpm",wpm).put("size",size).put("countdown",countdown).put("mirror",mirror).put("center",center).put("color",color);
     }
     static SetupProfile from(String json){
@@ -44,6 +45,7 @@ final class SetupProfile {
         try{
             JSONObject o=new JSONObject(json);p.multi=o.optBoolean("multi");JSONArray a=o.optJSONArray("cast");
             if(a!=null){p.resize(a.length());for(int i=0;i<Math.min(a.length(),p.names.size());i++){JSONObject s=a.getJSONObject(i);p.names.set(i,s.optString("name",p.names.get(i)));p.voices.set(i,s.optString("voice","auto"));}}
+            p.spokenMode=Script.clamp(o.optInt("spokenMode",-1),-1,2);p.spokenExclusions=o.optString("spokenExclusions","[]");
             p.role=Script.clamp(o.optInt("role",0),-1,p.names.size()-1);p.playback=Script.clamp(o.optInt("playback",0),0,2);p.speechMode=Script.clamp(o.optInt("speechMode"),0,2);
             p.wpm=Script.clamp(o.optInt("wpm",130),40,300);p.size=Script.clamp(o.optInt("size",38),18,100);p.countdown=Script.clamp(o.optInt("countdown",3),0,10);
             p.mirror=o.optBoolean("mirror");p.center=o.optBoolean("center");p.color=Script.clamp(o.optInt("color"),0,2);
@@ -52,6 +54,7 @@ final class SetupProfile {
     }
     void apply(Script s){
         s.speechMode=speechMode;s.voice=speechMode==1;s.wpm=wpm;s.size=size;s.countdown=countdown;s.mirror=mirror;s.center=center;s.color=color;
+        s.spokenMode=multi?spokenMode:SpokenParts.NONE;s.spokenExclusions=spokenExclusions;
         s.partnerCues=!multi||playback!=2;s.partnerSpeak=multi&&playback==1;s.practiceRole="";s.partnerVoices="{}";
         if(!multi)return;
         Dialogue d=new Dialogue(s.text);
@@ -70,6 +73,10 @@ final class SetupProfile {
         StringBuilder text=new StringBuilder();
         for(int i=0;i<names.size();i++){if(i>0)text.append("\n");text.append("[SPEAKER: ").append(name(i)).append("]\n\n");}
         return text.toString();
+    }
+    String quickSample(){
+        if(!multi)return "Welcome. Take a breath and look up.\n\nRead these words at your natural pace.\n\nYou are ready to present.";
+        StringBuilder b=new StringBuilder();for(int i=0;i<names.size();i++){if(i>0)b.append("\n\n");b.append("[SPEAKER: ").append(name(i)).append("]\n").append(i==0?"Welcome. Let us begin.":i==names.size()-1?"Thank you for joining us.":"I am ready to speak.");}return b.toString();
     }
     String sample(){
         if(!multi||!validateNames().isEmpty())return "Welcome to Teleprompter.\n\nTake a breath and look towards your audience.\n\nToday I'd like to share an idea with you.\n\n[CUE: Look up]\nSpeak naturally and follow the reading guide.\n\nYou are ready for your first take.";

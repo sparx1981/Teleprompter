@@ -30,12 +30,21 @@ final class RichText {
         }}
         return b;
     }
+    static final class EditorTag extends CharacterStyle {
+        final int color; EditorTag(int color){this.color=color;}
+        public void updateDrawState(TextPaint paint){paint.bgColor=color;paint.setColor(0xffe2f5f0);}
+    }
+    static void editorTags(Spannable text){
+        for(EditorTag tag:text.getSpans(0,text.length(),EditorTag.class))text.removeSpan(tag);
+        java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?im)\\[(?:SPEAKER|CUE):[^\\]\\r\\n]+\\]|^\\p{L}[\\p{L} .'-]{0,39}:").matcher(text);
+        while(m.find()){int color=0xff254b47;String tag=m.group();if(tag.toUpperCase(Locale.ROOT).contains("SPEAKER")||!tag.startsWith("["))color=Math.floorMod(tag.toLowerCase(Locale.ROOT).hashCode(),2)==0?0xff634139:0xff254b47;text.setSpan(new EditorTag(color),m.start(),m.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);}
+    }
     static Script presentation(Script original,boolean fixed){
         try{
             Script s=Script.from(original.json());Dialogue dialogue=new Dialogue(original.text);
             if(!dialogue.turns.isEmpty()){
                 SpannableStringBuilder source=render(original.text,original.styles,false), result=new SpannableStringBuilder();
-                dialogue.render(original.practiceRole,original.partnerCues,original.partnerSpeak&&!fixed,new Dialogue.Output(){public void source(int a,int b){result.append(source,a,b);}public void text(String text){result.append(text);}});
+                dialogue.render(fixed&&original.spokenMode>0?"":original.practiceRole,original.partnerCues,original.spokenMode==SpokenParts.LEGACY&&original.partnerSpeak&&!fixed,fixed?(original.spokenMode==SpokenParts.LEGACY?SpokenParts.LEGACY:SpokenParts.NONE):original.spokenMode,original.spokenExclusions,new Dialogue.Output(){public void source(int a,int b){result.append(source,a,b);}public void text(String text){result.append(text);}});
                 s.text=result.toString();s.styles=serialize(result);
             }
             if(fixed){s.speechMode=0;s.voice=false;}return s;

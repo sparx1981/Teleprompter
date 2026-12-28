@@ -74,7 +74,7 @@ final class PromptView extends View {
         if(!resumeCue&&progress()>=.999f)seek(0);
         playing=true;last=0;countdownEnd=SystemClock.uptimeMillis()+(resumeCue?0:s.countdown*1000L);invalidate();notifyChange();
     }
-    void pause(){playing=false;countdownEnd=0;last=0;invalidate();notifyChange();}
+    void pause(){if(cueUntil==Long.MAX_VALUE&&cueIndex>0){cueIndex--;cueUntil=0;}playing=false;countdownEnd=0;last=0;invalidate();notifyChange();}
     void step(int dir){if(layout==null)return;int line=layout.getLineForVertical((int)Math.min(max-1,offset));int target=Math.max(0,Math.min(layout.getLineCount()-1,line+dir*3));seekChar(layout.getLineStart(target));}
     void cue(int dir){
         if(layout==null)return;
@@ -142,7 +142,7 @@ final class PromptView extends View {
         layout.draw(c);c.restore();
         p.setColor(0xff83e8ca);float lineY=s.flip?getHeight()-focus:focus;
         Path marker=new Path();marker.moveTo(dp(3),lineY+dp(8));marker.lineTo(dp(13),lineY+dp(14));marker.lineTo(dp(3),lineY+dp(20));marker.close();c.drawPath(marker,p);
-        p.setStrokeWidth(dp(1));p.setColor(0x5583e8ca);c.drawLine(0,lineY-dp(2),getWidth(),lineY-dp(2),p);
+        p.setStrokeWidth(dp(1));p.setColor(0x8883dfcf);p.setPathEffect(new DashPathEffect(new float[]{dp(5),dp(5)},0));c.drawLine(0,lineY-dp(2),getWidth(),lineY-dp(2),p);p.setPathEffect(null);p.setColor(0xff83dfcf);c.drawLine(dp(4),lineY-dp(10),dp(4),lineY+dp(10),p);c.drawLine(getWidth()-dp(4),lineY-dp(10),getWidth()-dp(4),lineY+dp(10),p);
         if(cueUntil==Long.MAX_VALUE||(!activeCue.isEmpty()&&cueUntil==0)){p.setColor(0xe0101319);c.drawRect(0,0,getWidth(),dp(38),p);p.setColor(0xff83e8ca);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(sp(13));c.drawText(cueUntil==Long.MAX_VALUE?"PARTNER SPEAKING":"PAUSED · TAP TO CONTINUE",getWidth()/2f,dp(24),p);}
         else if(count>0||!activeCue.isEmpty()){
             p.setColor(0xbb000000);c.drawRect(0,0,getWidth(),getHeight(),p);p.setColor(0xff83e8ca);p.setTextAlign(Paint.Align.CENTER);

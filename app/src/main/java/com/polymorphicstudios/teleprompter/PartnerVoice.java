@@ -31,10 +31,11 @@ final class PartnerVoice {
         whenReady(()->{
             if(closed)return;List<Voice> options=voices();
             if(options.isEmpty()){done.run();return;}
-            Voice selected=options.get(Math.floorMod(speaker.toLowerCase(Locale.ROOT).hashCode(),options.size()));
+            int best=options.get(0).getQuality(), top=1;while(top<options.size()&&options.get(top).getQuality()==best)top++;
+            Voice selected=options.get(Math.floorMod(speaker.toLowerCase(Locale.ROOT).hashCode(),top));
             for(Voice v:options)if(v.getName().equals(choice)){selected=v;break;}
             if(tts.setVoice(selected)!=TextToSpeech.SUCCESS){done.run();return;}
-            tts.setSpeechRate(.95f);tts.setPitch(choice.equals("lower")?.85f:choice.equals("higher")?1.15f:1f);
+            tts.setSpeechRate(1f);tts.setPitch(choice.equals("lower")?.85f:choice.equals("higher")?1.15f:1f);
             activeId=UUID.randomUUID().toString();completion=done;
             if(tts.speak(text,TextToSpeech.QUEUE_FLUSH,null,activeId)!=TextToSpeech.SUCCESS)done(activeId);
         });

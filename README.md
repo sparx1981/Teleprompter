@@ -1,21 +1,21 @@
 # Teleprompter — Polymorphic Studios
 
-Version 1.2.0
+Version 1.3.0
 
 Native Android autocue for phones and tablets (Android 7.0 / API 24 or newer). No account, subscription, analytics or network connection is required for locally stored scripts.
 
 ## Features
 
 - Automatic branded launch screen: “Created by Polymorphic Studios”.
-- First-run, skippable setup walkthrough (also opens from **Setup** in the script library). Solo users choose pacing, display and review; multi-speaker users additionally create a named cast of 2–12 people, choose a practice role or all speakers, select/preview each installed offline voice, and decide whether to read, show or skip partner lines. Both paths set pace, WPM, text size, countdown, mirroring, alignment and theme. Settings are saved locally as defaults for new scripts, with a cast template available from **+ New**. Existing scripts are not modified; the sample on a clean installation is personalised.
+- First-run, skippable setup walkthrough (also opens from **Setup** in the script library). Solo users choose pacing, display and review; multi-speaker users additionally create a named cast of 2–12 people, choose a practice role or all speakers, select/preview each installed offline voice, and assign application spoken parts (None, All, Specific parts). The final step offers an optional short test using the actual reader, with a return to the walkthrough to adjust settings. Both paths set pace, WPM, text size, countdown, mirroring, alignment and theme. Settings are saved locally as defaults for new scripts, with a cast template available from **+ New**. Existing scripts are not modified; the sample on a clean installation is personalised.
 
-- Script library: create, edit, paste, search, pin, duplicate, delete, share and export as TXT. Changes auto-save; settings and reading position are per script.
+- Script library: all/favourites/rehearsed filters, visible speaker names, create, edit, paste, search, pin, duplicate, delete, share and export as TXT. Changes auto-save; settings and reading position are per script.
 - Import TXT, Markdown, DOCX, HTML and public HTTPS document links (including publicly accessible Google Docs export links). Android's document picker supports locally available cloud-provider files. Linked scripts can be explicitly re-imported. PDF text extraction is available on Android 15+ for PDFs containing selectable text. Imports have a 5 MB source limit and a 300,000-character script limit.
 - Reader: adjustable 40–300 words/minute, text size, width, line spacing, reading guide, countdown, horizontal mirror, vertical flip, centre alignment, loop and three contrast themes. Touch to play/pause, drag to seek, scrub progress and move between paragraphs. Full-screen mode and landscape control panel. Tablet library uses two columns when space permits.
 - Hardware control: space/enter/media play-pause toggles; volume and left/right keys adjust pace; up/down and page keys move by lines. Bluetooth keyboards and remotes that emit these keys can be used.
 - Rehearsal: estimated duration, elapsed time, progress, completion count and most recent elapsed time saved per script. Optional **voice activity** mode pauses on silence; it uses microphone energy on-device. **Offline word-follow** uses a bundled English Vosk recognizer, highlights the next word and advances only on matched spoken words. It has a bounded skip/recovery window, and does not require an API key, account, internet or model download at runtime.
 - Rich-text editor: select a range for bold, italic, underline, highlight, amber/mint text, larger headings or clear formatting. Formatting persists locally and appears in the reader. Insert visual and manual/timed pause cues. Markdown/Word/HTML imports are still plain text; TXT share/export does not preserve formatting.
-- Dialogue: use line-leading `[SPEAKER: Alex]` or `Alex: dialogue` (conventional labels require two distinct speakers). In Prompt settings select all speakers or one practice role, optionally show the other speakers as visual context, or play their turns aloud. Spoken partners use installed English Android text-to-speech voices that do not require a network connection. Choose a voice per role and preview it. Lower and higher pitch profiles are available; voice gender/quality is device dependent.
+- Dialogue: use line-leading `[SPEAKER: Alex]` or `Alex: dialogue` (conventional labels require two distinct speakers). Prompt settings are organised into Pacing, Display, Rig and Speakers tabs. In Speakers, choose None, All or Specific parts; Specific starts with every named speaker assigned to the app, and unchecked speakers remain human-readable. With None, choose a human practice role and optionally show other speakers as visual context. Spoken partners use installed English Android text-to-speech voices that do not require a network connection. Choose a voice per role and preview it. Lower and higher pitch profiles are available; accent and quality labels use engine-reported metadata; users can confirm a gender label after previewing. Android does not expose standard gender metadata. Automatic selection prefers the highest engine-reported offline quality. No neural voice packs are bundled.
 - Voice and dialogue are designed for rehearsal. A partner's turn stops recognition, plays the line and resumes afterwards, avoiding recognizer feedback. Recording and floating mode use fixed-speed prompting because those modes may compete for the microphone. Visual cues remain supported there.
 - Capture: front-camera preference, native MP4 recording with microphone, 1080p if the device advertises that profile, and transparent text overlay that is not burned into the video. Android 10+ publishes takes to Movies/Teleprompter in the system gallery; older devices save to app-specific movie storage.
 - Floating prompt: draggable/resizable foreground overlay over compatible camera or streaming apps. Android overlay permission is required; some apps prevent overlays. Voice activity pacing is disabled while recording or floating, to avoid microphone conflicts.
@@ -32,7 +32,7 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`. The provided sideload APK is d
 
 ## Validation
 
-Twenty-five JVM tests cover word counts and estimates, settings serialization, range clamping, Unicode decoding, DOCX paragraph extraction, import size limits, cue exclusion, speech matching, speaker/role filtering, onboarding branch selection, cast validation, preference round trips, role/voice mapping, and template creation. The initial APK was compiled and packaged against Android SDK 35 with D8, zipaligned and signature-verified. Physical-device / emulator interaction testing is still required, especially recording, overlay permissions, audio activity and tablet layouts.
+Twenty-nine JVM tests cover word counts and estimates, settings serialization, range clamping, Unicode decoding, DOCX paragraph extraction, import size limits, cue exclusion, speech matching, speaker/role filtering, onboarding branch selection, cast validation, preference round trips, role/voice mapping, and template creation. The initial APK was compiled and packaged against Android SDK 35 with D8, zipaligned and signature-verified. Physical-device / emulator interaction testing is still required, especially recording, overlay permissions, audio activity and tablet layouts.
 
 ## Scope
 
@@ -46,11 +46,11 @@ The build task downloads the official 40 MB Vosk small English model and checks 
 
 - Clean install: branded splash → solo setup (4 steps) → finish; create a new script and confirm defaults.
 - Upgrade from 1.1.0: onboarding appears once; confirm existing titles, text, progress and settings remain unchanged.
-- Multi-speaker setup (6 steps): add 2–12 speakers, reject empty or duplicate names, choose own role or all; confirm voices, playback mode, then preview and finish.
+- Multi-speaker setup (6 steps): add 2–12 speakers, reject empty or duplicate names, choose own role or all; confirm voice assignments, test the real reader, return to adjust or skip the test and finish.
 - Create a cast template and fill in dialogue. Confirm imported dialogue matches the chosen role by name; unmatched names remain all-speaker mode.
 - Back, skip, cancel, rotate, interrupt and relaunch the walkthrough; ensure unfinished initial setup is restored and existing defaults are not changed by cancel.
 - With a device lacking downloaded English TTS voices, confirm the setup can still proceed; install an offline voice, preview and save.
 - Reopen Setup and change defaults; verify only newly created scripts inherit the changes.
 - Verify all controls in phone portrait, phone landscape, tablet portrait and tablet landscape, including large accessibility text.
 
-Physical device execution remains necessary.
+Physical device execution remains necessary. Verify All (audio-only), Specific (mixed human/device), None, interruption and resume, and the four settings tabs on small and large screens.
