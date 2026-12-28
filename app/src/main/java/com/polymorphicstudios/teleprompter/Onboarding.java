@@ -16,7 +16,7 @@ final class Onboarding {
     private final MainActivity a;
     final SetupProfile profile;
     final boolean first;
-    int step=0;
+    int step=0;String testResult="";
     private LinearLayout body;
     private TextView continueButton; private ScrollView scrolling;
     private final ArrayList<EditText> nameFields=new ArrayList<>();
@@ -132,7 +132,7 @@ final class Onboarding {
         heading("How should the script move?","Choose your default reading mode. You can switch modes for each script.");
         String[] descriptions={"Scroll at a steady pace that you can adjust.","Pause scrolling when the microphone detects silence.","Use the bundled offline English speech model to match the words you say. No account or API key."};
         for(int i=0;i<3;i++){final int value=i;card(body,SetupProfile.PACE[i],descriptions[i],profile.speechMode==i,()->{profile.speechMode=value;show();});}
-        a.gap(body,10);slider("Starting reading speed",40,300,profile.wpm," WPM",v->profile.wpm=v);
+        a.gap(body,10);slider(profile.speechMode==2?"Fallback fixed speed":"Starting reading speed",40,300,profile.wpm," WPM",v->profile.wpm=v);
         a.add(body,a.text(profile.speechMode==0?"Adjust this to your natural reading speed.":"This is the fallback pace for floating mode; built-in camera recording supports microphone pacing.",13,MainActivity.MUTED),-2);
     }
     void slider(String label,int min,int max,int value,String unit,IntConsumer update){
@@ -154,7 +154,7 @@ final class Onboarding {
     }
     void review(){
         heading("Try your settings","Try your pace, reading guide, microphone and voices on a temporary test script. You can return to adjust these defaults or skip the test.");
-        a.add(body,a.button("Start quick test",true,a::testSetup),-2);a.gap(body,16);
+        if(!testResult.isEmpty()){a.add(body,a.text(testResult,14,MainActivity.MINT),-2);a.gap(body,8);}a.add(body,a.button(testResult.isEmpty()?"Start quick test":"Try again",true,a::testSetup),-2);a.gap(body,16);
         a.add(body,a.text("These defaults apply to new and imported scripts. Each script can be customised independently. Existing scripts, their text and progress stay unchanged.",13,MainActivity.MUTED),-2);a.gap(body,10);
         summary("Primary use",profile.multi?"Multiple speakers":"Solo speaker",0);
         if(profile.multi){summary("Cast",profile.names.size()+" speakers",1);summary("Who reads aloud?",profile.spokenMode<0?SetupProfile.PLAYBACK[profile.playback]:SpokenParts.LABELS[profile.spokenMode],2);if(profile.spokenMode==SpokenParts.NONE)summary("Human lines",profile.roleName(),2);else for(int i=0;i<profile.names.size();i++)summary(profile.name(i),SpokenParts.speaks(profile.spokenMode,profile.spokenExclusions,profile.name(i))?VoicePicker.label(a,profile.voices.get(i)):"Read by a person",2);}

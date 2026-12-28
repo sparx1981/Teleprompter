@@ -14,14 +14,14 @@ final class Script {
     final java.util.ArrayList<SpeakerColors.Range> speakerRanges=new java.util.ArrayList<>();
     int wpm=130, size=38, width=85, spacing=35, countdown=3, focus=40, color=0;
     boolean mirror=false, flip=false, loop=false, center=false, pinned=false, voice=false, hideUnusedControls=true;
-    float progress=0;
+    float progress=0,liveProgress=0; String lastTake="",lastTakeName="";
     int runs=0; long lastSeconds=0;
     JSONObject json() throws Exception {
         JSONObject o=new JSONObject();
         o.put("id",id).put("title",title).put("text",text).put("source",source).put("remoteHash",remoteHash).put("linkState",linkState).put("checkedAt",checkedAt).put("extraSpeakers",extraSpeakers).put("speakerPhotos",speakerPhotos).put("showSpeakerPhotos",showSpeakerPhotos).put("styles",styles).put("practiceRole",practiceRole).put("partnerCues",partnerCues).put("partnerSpeak",partnerSpeak).put("spokenMode",spokenMode).put("spokenExclusions",spokenExclusions).put("partnerVoices",partnerVoices).put("speechMode",speechMode).put("modified",modified)
             .put("wpm",wpm).put("size",size).put("width",width).put("spacing",spacing).put("countdown",countdown)
             .put("focus",focus).put("color",color).put("speakerColors",speakerColors).put("mirror",mirror).put("flip",flip).put("loop",loop)
-            .put("center",center).put("hideUnusedControls",hideUnusedControls).put("pinned",pinned).put("voice",voice).put("progress",progress).put("runs",runs).put("lastSeconds",lastSeconds);
+            .put("center",center).put("hideUnusedControls",hideUnusedControls).put("pinned",pinned).put("voice",voice).put("progress",progress).put("liveProgress",liveProgress).put("lastTake",lastTake).put("lastTakeName",lastTakeName).put("runs",runs).put("lastSeconds",lastSeconds);
         return o;
     }
     static Script from(JSONObject o) {
@@ -32,7 +32,7 @@ final class Script {
         s.countdown=clamp(o.optInt("countdown",3),0,10); s.focus=clamp(o.optInt("focus",40),20,70); s.color=clamp(o.optInt("color",0),0,2);s.speakerColors=clamp(o.optInt("speakerColors",1),0,3);
         s.mirror=o.optBoolean("mirror"); s.flip=o.optBoolean("flip"); s.loop=o.optBoolean("loop"); s.center=o.optBoolean("center");s.hideUnusedControls=o.optBoolean("hideUnusedControls",true);
         s.pinned=o.optBoolean("pinned"); s.voice=o.optBoolean("voice"); s.progress=Math.max(0,Math.min(1,(float)o.optDouble("progress",0)));
-        s.runs=o.optInt("runs"); s.lastSeconds=o.optLong("lastSeconds"); return s;
+        s.liveProgress=Math.max(0,Math.min(1,(float)o.optDouble("liveProgress",0)));s.lastTake=o.optString("lastTake");s.lastTakeName=o.optString("lastTakeName");s.runs=o.optInt("runs"); s.lastSeconds=o.optLong("lastSeconds"); return s;
     }
     static final String STARTER_TITLE="Your first take";
     static final String STARTER_TEXT="Welcome to Teleprompter.\n\nGreat presentations start with a clear message and a comfortable pace.\n\nTake a breath. Look towards the camera. Speak as if you are talking to one person.\n\nUse the controls to find your natural reading speed, and tap the screen to pause whenever you need to.\n\nYou are ready for your first take.";
@@ -70,6 +70,11 @@ final class Script {
     }
     // Use the actual reader mode, so speed controls return on speech-recognition fallback.
     boolean showWpmControls(boolean wordFollow){return !hideUnusedControls||!wordFollow;}
+    float position(boolean live){return live?liveProgress:progress;}
+    void position(boolean live,float value){if(live)liveProgress=value;else progress=value;}
+    void resetPositions(){progress=0;liveProgress=0;}
+    Script liveCopy() throws Exception {Script copy=from(json());copy.practiceRole="";copy.spokenMode=SpokenParts.NONE;copy.partnerSpeak=false;copy.progress=liveProgress;copy.loop=false;return copy;}
+    Script revisionBackup() throws Exception {Script copy=from(json());copy.id=UUID.randomUUID().toString();copy.title=title+" (previous version)";copy.source="";copy.remoteHash="";copy.linkState="Not checked";copy.checkedAt=0;copy.pinned=false;copy.lastTake="";copy.lastTakeName="";copy.modified=System.currentTimeMillis();return copy;}
     static int clamp(int n,int min,int max){return Math.max(min,Math.min(max,n));}
     private String countedText; private int cachedWords;
     int words(){if(countedText!=text){countedText=text;cachedWords=words(text);}return cachedWords;}

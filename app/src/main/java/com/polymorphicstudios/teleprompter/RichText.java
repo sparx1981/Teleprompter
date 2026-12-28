@@ -35,7 +35,7 @@ final class RichText {
         java.util.List<ScriptTokens.Cue> cues=new ScriptTokens(s.text).cues;
         for(SpeakerColors.Range range:s.speakerRanges){
             if(range.start<0||range.end>b.length()||range.start>=range.end)continue;
-            int fg=SpeakerColors.enabled(s.speakerColors,range.name)?SpeakerColors.color(range.speaker,s.color):SpeakerColors.foreground(s.color);
+            int fg=SpeakerColors.enabled(s.speakerColors,range.name)?SpeakerColors.color(range.speaker,s.color,s.speakerRanges):SpeakerColors.foreground(s.color);
             // Keep the stage cues distinct, but let speaker labels follow the selected theme.
             boolean cuePart=false;for(ScriptTokens.Cue cue:cues)if(range.start>=cue.start&&range.end<=cue.end&&(cue.seconds==-1||cue.seconds==-2)){cuePart=true;break;}
             if(range.name||cuePart||SpeakerColors.enabled(s.speakerColors,false)){

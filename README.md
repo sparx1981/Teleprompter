@@ -58,3 +58,15 @@ The Gradle build fetches and verifies the pinned Sherpa-ONNX 2.0.4 runtime. The 
 - Verify all controls in phone portrait, phone landscape, tablet portrait and tablet landscape, including large accessibility text.
 
 Physical device execution remains necessary. Verify All (audio-only), Specific (mixed human/device), None, interruption and resume, and the four settings tabs on small and large screens.
+
+## 1.5.5 — presentation and rehearsal refinement
+
+- Library cards provide separate **Present** and **Rehearse** actions, independent resume positions, direct favourites, and rehearsal progress. Live presentation always shows all speakers’ lines, disables app-spoken dialogue and does not count as a rehearsal.
+- Editor includes text/format undo and redo within the editing session, reading preview and mode selection. Settings are saved per script; default setup still affects new/imported scripts only.
+- Linked document checks can be skipped to use the saved copy. Replacing a changed version creates a local, unlinked backup and shows a first-difference excerpt before replacement.
+- The reader gates Play on speech initialisation, identifies fixed-speed fallback, and offers retry, skip or pause when a partner voice fails. Live presentation has fewer controls; recording retains its Stop & save control.
+- Basic recording includes a persistent REC timer, saving state and latest-take playback. There is no recording library or editing studio. On Android 10+, saved videos normally appear in Movies/Teleprompter.
+- Script settings preview real text and rig mirroring; voice picker presents Studio options first, with preview and device-only voice labels. Twelve cast colours are distinct within a script. The walkthrough test reports observed progress, speech matching/detection, and partner playback rather than claiming untested capabilities.
+- Floating prompt controls have larger touch targets and the window is constrained to screen bounds on move, resize and rotation. Repeat launches use a shorter branded splash.
+
+Validation: 67 JVM tests passed; Android lint reported no issues (errors checked). ARM64 development APK compiled, zipaligned, and signature-verified: 188,794,809 bytes. Both offline model assets and Studio samples remain bundled. Physical Android phone/tablet interaction, speech recognition, camera/audio synchronisation, overlay placement and TalkBack remain to be validated on hardware. The APK is debug-signed, not a Play Store release bundle.

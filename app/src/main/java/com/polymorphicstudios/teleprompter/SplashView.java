@@ -26,7 +26,7 @@ final class SplashView extends View {
     private final Path[] paths={new Path(),new Path(),new Path()};
     private final float[] lengths=new float[3],periods=new float[3];
     private final long started=SystemClock.uptimeMillis();
-    private final boolean animate;
+    private final boolean animate;private final long duration;
     private final Typeface regular=Typeface.create("sans-serif",Typeface.NORMAL);
     private final Typeface medium=Typeface.create("sans-serif-medium",Typeface.NORMAL);
     private final Typeface bold=Typeface.create("sans-serif-black",Typeface.NORMAL);
@@ -36,8 +36,8 @@ final class SplashView extends View {
     private final Shader progress=new LinearGradient(60,0,650,0,0xff12b78b,0xff87f5d1,Shader.TileMode.CLAMP);
     private SplashLayout layout;
     private float layoutWidth=-1,layoutHeight=-1;
-    SplashView(Context c){
-        super(c);setContentDescription("Teleprompter. Speak naturally, deliver confidently. Created by Polymorphic Studios. Preparing your workspace.");
+    SplashView(Context c,long duration){
+        super(c);this.duration=duration;setContentDescription("Teleprompter. Speak naturally, deliver confidently. Created by Polymorphic Studios. Preparing your workspace.");
         animate=Build.VERSION.SDK_INT<26||ValueAnimator.areAnimatorsEnabled();
         paint.setTypeface(medium);paint.setTextSize(25f);
         for(int i=0;i<paths.length;i++){
@@ -80,13 +80,13 @@ final class SplashView extends View {
         c.restore();
         if(l.compact)c.translate(0,-570);
         paint.setColor(0xff29313d);c.drawRoundRect(60,1255,649,1271,8,8,paint);
-        float fraction=animate?SplashLayout.progress(elapsed):1;
+        float fraction=animate?Math.min(1f,elapsed/(float)duration):1;
         float end=60+589*fraction;
         if(end>60){paint.setColor(0x2447d8b4);c.drawRoundRect(55,1250,end+5,1276,13,13,paint);paint.setShader(progress);c.drawRoundRect(60,1255,end,1271,8,8,paint);paint.setShader(null);}
         line(c,"Preparing your workspace…",1311,21,regular,0xffb0b8c4,620);
         line(c,"Private by design • Scripts stored on device",1342,18,regular,0xff969fab,650);
         c.restore();
-        if(animate&&elapsed<SplashLayout.DURATION_MS&&isShown())postInvalidateOnAnimation();
+        if(animate&&elapsed<duration&&isShown())postInvalidateOnAnimation();
     }
     private void line(Canvas c,String text,float y,float size,Typeface font,int color,float maxWidth){
         paint.setStyle(Paint.Style.FILL);paint.setColor(color);paint.setTypeface(font);paint.setTextSize(size);paint.setTextAlign(Paint.Align.CENTER);

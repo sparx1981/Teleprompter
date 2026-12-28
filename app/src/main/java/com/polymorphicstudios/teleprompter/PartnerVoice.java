@@ -11,13 +11,13 @@ final class PartnerVoice {
     final NeuralVoice neural; private final Context context;
     private boolean ready,failed,closed;
     private final ArrayList<Runnable> pending=new ArrayList<>();
-    private Runnable completion;
+    private Runnable completion; private java.util.function.Consumer<String> failure;
     private String activeId="";
     PartnerVoice(Context context){
         this.context=context.getApplicationContext();neural=new NeuralVoice(context);
         tts=new TextToSpeech(context.getApplicationContext(),status->main.post(()->{
             if(closed)return;ready=status==TextToSpeech.SUCCESS;failed=!ready;
-            if(ready)tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){public void onStart(String id){}public void onDone(String id){done(id);}public void onError(String id){done(id);}});
+            if(ready)tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){public void onStart(String id){}public void onDone(String id){done(id);}public void onError(String id){fail(id,"Device voice could not read this line.");}});
             ArrayList<Runnable> callbacks=new ArrayList<>(pending);pending.clear();for(Runnable r:callbacks)r.run();
         }));
     }
@@ -29,33 +29,34 @@ final class PartnerVoice {
         }
         result.sort((a,b)->{int quality=Integer.compare(b.getQuality(),a.getQuality());return quality!=0?quality:a.getName().compareTo(b.getName());});return result;
     }
-    void speak(String text,String choice,String speaker,Runnable done){
+    void speak(String text,String choice,String speaker,Runnable done,java.util.function.Consumer<String> error){
         if(NeuralVoice.isNeural(choice)||(choice.equals("auto")&&neural.available())){
             String key=NeuralVoice.choiceFor(choice,speaker);
             if(tts!=null)tts.stop();activeId="";completion=null;
-            neural.speak(text,key,done,message->{android.widget.Toast.makeText(context,message+" · trying Android voice",android.widget.Toast.LENGTH_LONG).show();speakSystem(text,"auto",speaker,done);});return;
+            neural.speak(text,key,done,message->{android.widget.Toast.makeText(context,message+" · trying Android voice",android.widget.Toast.LENGTH_LONG).show();speakSystem(text,"auto",speaker,done,error);});return;
         }
-        neural.stop();speakSystem(text,choice,speaker,done);
+        neural.stop();speakSystem(text,choice,speaker,done,error);
     }
     void preview(String choice,String speaker,Runnable done,java.util.function.Consumer<String> error){
         stop();
         if(NeuralVoice.isNeural(choice)||choice.equals("auto"))neural.preview(NeuralVoice.choiceFor(choice,speaker),done,error);
-        else speakSystem("Hello. I am your rehearsal partner. Speak naturally, and take your time.",choice,speaker,done);
+        else speakSystem("Hello. I am your rehearsal partner. Speak naturally, and take your time.",choice,speaker,done,error);
     }
-    private void speakSystem(String text,String choice,String speaker,Runnable done){
+    private void speakSystem(String text,String choice,String speaker,Runnable done,java.util.function.Consumer<String> error){
         whenReady(()->{
             if(closed)return;List<Voice> options=voices();
-            if(options.isEmpty()){android.widget.Toast.makeText(context,"No offline voice available for this line.",android.widget.Toast.LENGTH_LONG).show();done.run();return;}
+            if(options.isEmpty()){error.accept("No offline voice available for this line.");return;}
             int best=options.get(0).getQuality(), top=1;while(top<options.size()&&options.get(top).getQuality()==best)top++;
             Voice selected=options.get(Math.floorMod(speaker.toLowerCase(Locale.ROOT).hashCode(),top));
             for(Voice v:options)if(v.getName().equals(choice)){selected=v;break;}
-            if(tts.setVoice(selected)!=TextToSpeech.SUCCESS){done.run();return;}
+            if(tts.setVoice(selected)!=TextToSpeech.SUCCESS){error.accept("Device voice unavailable.");return;}
             tts.setSpeechRate(1f);tts.setPitch(choice.equals("lower")?.85f:choice.equals("higher")?1.15f:1f);
-            activeId=UUID.randomUUID().toString();completion=done;
-            if(tts.speak(text,TextToSpeech.QUEUE_FLUSH,null,activeId)!=TextToSpeech.SUCCESS)done(activeId);
+            activeId=UUID.randomUUID().toString();completion=done;failure=error;
+            if(tts.speak(text,TextToSpeech.QUEUE_FLUSH,null,activeId)!=TextToSpeech.SUCCESS)fail(activeId,"Device voice could not start.");
         });
     }
+    void fail(String id,String message){main.post(()->{if(id.equals(activeId)){java.util.function.Consumer<String> r=failure;failure=null;completion=null;activeId="";if(r!=null)r.accept(message);}});}
     void done(String id){main.post(()->{if(id.equals(activeId)){Runnable r=completion;completion=null;activeId="";if(r!=null)r.run();}});}
-    void stop(){neural.stop();activeId="";completion=null;pending.clear();if(tts!=null)tts.stop();}
+    void stop(){neural.stop();activeId="";completion=null;failure=null;pending.clear();if(tts!=null)tts.stop();}
     void close(){closed=true;stop();neural.close();if(tts!=null){tts.shutdown();tts=null;}}
 }

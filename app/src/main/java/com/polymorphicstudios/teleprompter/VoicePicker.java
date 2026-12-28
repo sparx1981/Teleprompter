@@ -55,8 +55,8 @@ final class VoicePicker {
             int[] index={keys.contains(current)?keys.indexOf(current):keys.indexOf("auto")};
             LinearLayout box=a.col();box.setPadding(a.d(18),a.d(10),a.d(18),a.d(10));
             a.add(box,a.text("Studio HQ voices are recommended and work offline. Device voices are also available if installed.",13,MainActivity.MUTED),-2);
-            Spinner picker=new Spinner(a);picker.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,labels));picker.setSelection(index[0]);a.add(box,picker,64);
-            Spinner gender=new Spinner(a);String[] genders={"Unlabelled","Female","Male","Other / neutral"};gender.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,genders));a.add(box,a.text("Voice label (confirm by listening)",13,MainActivity.MUTED),-2);a.add(box,gender,48);
+            ScrollView scroll=new ScrollView(a);RadioGroup picker=new RadioGroup(a);for(int i=0;i<labels.size();i++){if(i==0||keys.get(i).equals("auto")){TextView group=a.heading(i==0&&NeuralVoice.isNeural(keys.get(i))?"Studio HQ":"Other offline voices",15);picker.addView(group);}RadioButton item=new RadioButton(a);item.setId(1000+i);item.setText(labels.get(i));item.setTextColor(MainActivity.INK);item.setMinHeight(a.d(48));picker.addView(item);}picker.check(1000+index[0]);scroll.addView(picker);a.add(box,scroll,Math.min(320,Math.max(112,a.windowHeight()/3)));
+            Spinner gender=new Spinner(a);String[] genders={"Unlabelled","Female","Male","Other / neutral"};gender.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,genders));TextView genderLabel=a.text("Device voice label (confirm by listening)",13,MainActivity.MUTED);a.add(box,genderLabel,-2);a.add(box,gender,48);
 
             TextView previewStatus=a.text("Ready to preview",13,MainActivity.MUTED);
             TextView[] previewButton={null};boolean[] playing={false};
@@ -66,7 +66,8 @@ final class VoicePicker {
                 playing[0]=true;previewButton[0].setText("■ Stop preview");previewStatus.setText("Playing sample · check media volume");
                 engine.preview(keys.get(index[0]),name,reset,message->{reset.run();previewStatus.setText(message);});
             });a.add(box,previewButton[0],-2);a.add(box,previewStatus,-2);
-            picker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,android.view.View v,int pos,long id){if(index[0]!=pos){engine.stop();reset.run();}index[0]=pos;String key=keys.get(pos);boolean real=deviceLabels.containsKey(key);gender.setEnabled(real);gender.setSelection(Math.max(0,Arrays.asList(genders).indexOf(a.getPreferences(0).getString("voiceGender:"+key,"Unlabelled"))));}});
+            Runnable updateGender=()->{String key=keys.get(index[0]);boolean real=deviceLabels.containsKey(key);gender.setVisibility(real?android.view.View.VISIBLE:android.view.View.GONE);genderLabel.setVisibility(real?android.view.View.VISIBLE:android.view.View.GONE);gender.setSelection(Math.max(0,Arrays.asList(genders).indexOf(a.getPreferences(0).getString("voiceGender:"+key,"Unlabelled"))));};
+            picker.setOnCheckedChangeListener((group,id)->{int pos=id-1000;if(pos<0||pos>=keys.size())return;if(index[0]!=pos){engine.stop();reset.run();}index[0]=pos;updateGender.run();});updateGender.run();
             AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Voice for "+name).setView(box).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
                 String key=keys.get(index[0]);if(deviceLabels.containsKey(key)){
                     String old=a.getPreferences(0).getString("voiceLabel:"+key,"");

@@ -22,3 +22,9 @@ Operate-mode Android tool for confident delivery. Prioritise the live script and
 ## Verification
 
 Window rules are tested in JVM tests. Native render, TalkBack, font scaling, IME, rotation and camera/recording need verification on actual Android phone and tablet; no screenshots are claimed from a desktop simulation.
+
+## 1.5.5 mode separation
+
+The primary audience is a solo presenter on a phone or tablet. Present is the primary library action; Rehearse is the separate secondary action for dialogue, rehearsal roles and app voices. Two independent progress values preserve positions. Recording is deliberately basic: camera preview, visible recording state, stop/save and latest-take review; no editing studio. Preserve the existing dark/mint brand and offline speech/Studio assets.
+
+When using linked documents, do not silently replace local work. Show the first changed excerpt, give an offline saved-copy option, and preserve an unlinked backup before accepting remote text. Settings autosave and explain script-level scope. Onboarding test reports actual observations. Real-device acceptance remains required for reader, camera, speech, floating overlay and accessibility.
