@@ -132,7 +132,7 @@ final class Onboarding {
         String[] descriptions={"Scroll at a steady pace that you can adjust.","Pause scrolling when the microphone detects silence.","Use the bundled offline English speech model to match the words you say. No account or API key."};
         for(int i=0;i<3;i++){final int value=i;card(body,SetupProfile.PACE[i],descriptions[i],profile.speechMode==i,()->{profile.speechMode=value;show();});}
         a.gap(body,10);slider("Starting reading speed",40,300,profile.wpm," WPM",v->profile.wpm=v);
-        a.add(body,a.text(profile.speechMode==0?"Adjust this to your natural reading speed.":"This is also the fallback pace for recording and floating mode, where microphone-based pacing is unavailable.",13,MainActivity.MUTED),-2);
+        a.add(body,a.text(profile.speechMode==0?"Adjust this to your natural reading speed.":"This is the fallback pace for floating mode; built-in camera recording supports microphone pacing.",13,MainActivity.MUTED),-2);
     }
     void slider(String label,int min,int max,int value,String unit,IntConsumer update){
         TextView t=a.heading(label+" · "+value+unit,16);a.add(body,t,-2);SeekBar slider=new SeekBar(a);slider.setMax(max-min);slider.setProgress(value-min);

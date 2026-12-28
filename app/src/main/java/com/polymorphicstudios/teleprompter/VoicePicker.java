@@ -16,6 +16,7 @@ final class VoicePicker {
         }
     }
     static String label(MainActivity a,String key){
+        if(NeuralVoice.isNeural(key))return NeuralVoice.label(key);
         if(key.equals("auto"))return "Automatic · offline";
         if(key.equals("lower"))return "Lower pitch (not a gender)";
         if(key.equals("higher"))return "Higher pitch (not a gender)";
@@ -25,7 +26,6 @@ final class VoicePicker {
     static void choose(MainActivity a,String name,String current,Consumer<String> selected){
         PartnerVoice engine=a.partner();engine.whenReady(()->{
             if(a.isFinishing())return;List<Voice> voices=engine.voices();
-            if(voices.isEmpty()){new AlertDialog.Builder(a).setTitle("No offline English voices installed").setMessage("Download an English voice in Android text-to-speech settings, then return. Network voices are never used.").setNegativeButton("Cancel",null).setPositiveButton("Open settings",(d,w)->{try{a.startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(Exception e){a.startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}}).show();return;}
             ArrayList<String> keys=new ArrayList<>(), labels=new ArrayList<>();keys.add("auto");labels.add("Automatic · best available offline voices");
             Map<String,Integer> counts=new HashMap<>();
             for(Voice v:voices){
@@ -37,9 +37,11 @@ final class VoicePicker {
             }
             // Preserve previously chosen pitch profiles without pretending they are genders.
             keys.add("lower");labels.add("Lower pitch · automatic");keys.add("higher");labels.add("Higher pitch · automatic");
+            if(engine.neural.installed())for(int i=0;i<NeuralVoice.IDS.length;i++){keys.add(NeuralVoice.PREFIX+NeuralVoice.IDS[i]);labels.add("Studio · "+NeuralVoice.NAMES[i]);}
             int[] index={Math.max(0,keys.indexOf(current))};
             LinearLayout box=a.col();box.setPadding(a.d(18),a.d(10),a.d(18),a.d(10));
-            a.add(box,a.text("Preview a voice, then optionally label how it sounds. Accents and quality come from installed voice packs.",13,MainActivity.MUTED),-2);
+            a.add(box,a.text("Preview a voice. Studio voices use the optional offline Kokoro model; Android voices use installed voice packs.",13,MainActivity.MUTED),-2);
+            if(!engine.neural.installed())a.add(box,a.button("Download Studio voices (~127 MB)",false,()->installStudio(a,engine,()->a.toast("Studio voices installed. Close and reopen this voice picker."))),-2);
             Spinner picker=new Spinner(a);picker.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,labels));picker.setSelection(index[0]);a.add(box,picker,64);
             Spinner gender=new Spinner(a);String[] genders={"Unlabelled","Female","Male","Other / neutral"};gender.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,genders));a.add(box,a.text("Voice label (confirm by listening)",13,MainActivity.MUTED),-2);a.add(box,gender,48);
             picker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,android.view.View v,int pos,long id){index[0]=pos;String key=keys.get(pos);boolean real=pos>0&&pos<=voices.size();gender.setEnabled(real);gender.setSelection(Math.max(0,Arrays.asList(genders).indexOf(a.getPreferences(0).getString("voiceGender:"+key,"Unlabelled"))));}});
@@ -54,5 +56,13 @@ final class VoicePicker {
             }).create();
             dialog.setOnDismissListener(d->engine.stop());dialog.show();
         });
+    }
+    static void installStudio(MainActivity a,PartnerVoice engine,Runnable success){
+        if(engine.neural.installing){a.toast("Studio voices are downloading");return;}
+        new AlertDialog.Builder(a).setTitle("Download offline Studio voices?").setMessage("About 127 MB download, and up to 340 MB temporary free space. This downloads Kokoro model files from GitHub; all script speech is generated on the device. No API keys or subscriptions.").setNegativeButton("Cancel",null).setPositiveButton("Download",(d,w)->{
+            ProgressDialog progress=ProgressDialog.show(a,"Studio voice pack","Connecting…",true,false);
+            final String[] last={"Could not install the voice pack"};
+            engine.neural.install(message->{last[0]=message;if(!a.isFinishing())progress.setMessage(message);},ok->{if(!a.isFinishing()){progress.dismiss();if(ok)success.run();else a.toast(last[0]);}});
+        }).show();
     }
 }

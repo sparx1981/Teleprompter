@@ -20,7 +20,7 @@ Sources:
 - https://github.com/sparx1981/VoiceStudio/blob/main/docs/mobile.md
 - https://github.com/sparx1981/VoiceStudio/blob/main/README.md
 
-No model is integrated in version 1.3.1. Model licences do not automatically settle rights to generated audio or reference reuse; confirm each model, tokenizer, phonemizer, runtime and output/reference terms before distributing a pack.
+Version 1.4.0 integrates Kokoro v1.0 INT8 through Sherpa-ONNX 2.0.4 as an optional downloadable voice pack, with eight verified speaker IDs. The native runtime is included; model download is user-initiated and checksum-verified. The newer runtime uses a lexicon-only frontend, and unknown words fall back to the Android engine; device performance and full licensing review remain outstanding. Qwen and VoxCPM2 remain future experiments. Model licences do not automatically settle rights to generated audio or reference reuse; confirm each model, tokenizer, phonemizer, runtime and output/reference terms before distributing a pack.
 
 ## Evaluation gates
 
@@ -37,3 +37,13 @@ engine based on measured device results, not published desktop GPU benchmarks.
 For custom voices, design and validate fixed synthetic references first. Check reference-conditioning
 compatibility with the chosen runtime; a WAV reference is not a Kokoro voice preset. Never imply that
 a short generated sample can speak arbitrary new text without a compatible synthesis model.
+
+## v1.4.0 smoke test
+
+On the development CPU, Sherpa-ONNX 2.0.4 synthesized a short English rehearsal
+sentence using both British and American lexicons for all eight selected speaker IDs.
+Each produced non-empty 24 kHz audio without nonfinite output; measured generation
+was roughly 6–9 seconds per 3–4 second clip (not a mobile benchmark).
+This motivates explicit pre-generation and caching. The APK uses the same release
+and model hash. The Android download, JNI audio playback, recording, microphone
+sharing, AAC multiplexing and visual settings still need real-device QA.

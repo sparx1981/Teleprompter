@@ -32,7 +32,7 @@ final class Importer {
     }
     static Result url(Context c,String input) throws Exception {
         String value=input.trim();
-        if(value.startsWith("https://docs.google.com/document/d/")){
+        if(value.startsWith("https://docs.google.com/document/d/")&&!value.startsWith("https://docs.google.com/document/d/e/")){
             String id=value.substring("https://docs.google.com/document/d/".length()).split("[/?#]")[0];
             if(!id.matches("[A-Za-z0-9_-]+"))throw new IOException("Invalid Google Docs link");
             value="https://docs.google.com/document/d/"+id+"/export?format=txt";
@@ -40,7 +40,7 @@ final class Importer {
         URL url=new URL(value);
         for(int redirects=0;redirects<6;redirects++){
             if(!"https".equalsIgnoreCase(url.getProtocol()) || url.getUserInfo()!=null)throw new IOException("Use a public HTTPS document link");
-            HttpURLConnection con=(HttpURLConnection)url.openConnection();con.setInstanceFollowRedirects(false);con.setConnectTimeout(12000);con.setReadTimeout(15000);
+            HttpURLConnection con=(HttpURLConnection)url.openConnection();con.setInstanceFollowRedirects(false);con.setUseCaches(false);con.setRequestProperty("Cache-Control","no-cache");con.setConnectTimeout(12000);con.setReadTimeout(15000);
             try{
                 int status=con.getResponseCode();
                 if(status>=300 && status<400){String loc=con.getHeaderField("Location");if(loc==null)throw new IOException("Missing redirect");url=new URL(url,loc);continue;}

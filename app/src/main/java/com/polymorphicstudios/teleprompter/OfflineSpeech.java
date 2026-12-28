@@ -15,17 +15,21 @@ final class OfflineSpeech {
     private volatile boolean closed, listening; private volatile int generation;
     private volatile AudioRecord active;
     private final Thread worker;
+    private final boolean external;private final java.util.concurrent.ArrayBlockingQueue<byte[]> feed=new java.util.concurrent.ArrayBlockingQueue<>(20);
     private static final String NAME="vosk-model-small-en-us-0.15";
-    OfflineSpeech(Context c,Listener l){context=c.getApplicationContext();listener=l;worker=new Thread(this::run,"offline-speech");worker.start();}
-    void listen(boolean value){if(listening!=value){listening=value;generation++;if(!value){AudioRecord r=active;if(r!=null)try{r.stop();}catch(Exception ignored){}}}}
+    OfflineSpeech(Context c,Listener l){this(c,l,false);}
+    OfflineSpeech(Context c,Listener l,boolean external){context=c.getApplicationContext();listener=l;this.external=external;worker=new Thread(this::run,"offline-speech");worker.start();}
+    void feed(byte[] bytes){if(external&&listening&&!closed){if(!feed.offer(bytes)){feed.poll();feed.offer(bytes);}}}
+    void listen(boolean value){if(listening!=value){listening=value;generation++;feed.clear();if(!value){AudioRecord r=active;if(r!=null)try{r.stop();}catch(Exception ignored){}}}}
     int generation(){return generation;}
-    void reset(){generation++;}
+    void reset(){generation++;feed.clear();}
     void close(){closed=true;listening=false;generation++;AudioRecord r=active;if(r!=null)try{r.stop();}catch(Exception ignored){}worker.interrupt();}
     void status(String s,boolean error){main.post(()->{if(!closed)listener.status(s,error);});}
     void run(){
         status("Preparing offline speech…",false);
         try(Model model=new Model(modelDirectory(context).getAbsolutePath());Recognizer recognizer=new Recognizer(model,16000f)){
             status("Offline speech ready",false);
+            if(external){runExternal(recognizer);return;}
             int min=AudioRecord.getMinBufferSize(16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
             if(min<=0)throw new IOException("Microphone unavailable");
             while(!closed){
@@ -52,6 +56,15 @@ final class OfflineSpeech {
                 if(!closed&&!listening)status("Offline speech ready",false);
             }
         }catch(Throwable e){if(!closed)status("Offline speech unavailable: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage()),true);}
+    }
+    private void runExternal(Recognizer recognizer)throws Exception{
+        int lastGeneration=-1;String last="";
+        while(!closed){
+            byte[] bytes=feed.poll(100,java.util.concurrent.TimeUnit.MILLISECONDS);if(bytes==null||!listening)continue;
+            int gen=generation;if(gen!=lastGeneration){recognizer.reset();last="";lastGeneration=gen;}
+            boolean end=recognizer.acceptWaveForm(bytes,bytes.length);String words=new JSONObject(end?recognizer.getResult():recognizer.getPartialResult()).optString(end?"text":"partial");
+            if(end||!words.equals(last)){last=end?"":words;main.post(()->{if(!closed&&listening&&generation==gen)listener.words(words,end,gen);});}
+        }
     }
     static synchronized File modelDirectory(Context c)throws IOException {
         File dir=new File(c.getFilesDir(),"speech-v1");File model=new File(dir,NAME);

@@ -8,11 +8,13 @@ import java.util.*;
 final class PartnerVoice {
     private final Handler main=new Handler(Looper.getMainLooper());
     private TextToSpeech tts;
+    final NeuralVoice neural; private final Context context;
     private boolean ready,failed,closed;
     private final ArrayList<Runnable> pending=new ArrayList<>();
     private Runnable completion;
     private String activeId="";
     PartnerVoice(Context context){
+        this.context=context.getApplicationContext();neural=new NeuralVoice(context);
         tts=new TextToSpeech(context.getApplicationContext(),status->main.post(()->{
             if(closed)return;ready=status==TextToSpeech.SUCCESS;failed=!ready;
             if(ready)tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){public void onStart(String id){}public void onDone(String id){done(id);}public void onError(String id){done(id);}});
@@ -28,9 +30,17 @@ final class PartnerVoice {
         result.sort((a,b)->{int quality=Integer.compare(b.getQuality(),a.getQuality());return quality!=0?quality:a.getName().compareTo(b.getName());});return result;
     }
     void speak(String text,String choice,String speaker,Runnable done){
+        if(NeuralVoice.isNeural(choice)||(choice.equals("auto")&&neural.installed())){
+            String key=NeuralVoice.choiceFor(choice,speaker);
+            if(tts!=null)tts.stop();activeId="";completion=null;
+            neural.speak(text,key,done,message->{android.widget.Toast.makeText(context,message+" · trying Android voice",android.widget.Toast.LENGTH_LONG).show();speakSystem(text,"auto",speaker,done);});return;
+        }
+        neural.stop();speakSystem(text,choice,speaker,done);
+    }
+    private void speakSystem(String text,String choice,String speaker,Runnable done){
         whenReady(()->{
             if(closed)return;List<Voice> options=voices();
-            if(options.isEmpty()){done.run();return;}
+            if(options.isEmpty()){android.widget.Toast.makeText(context,"No offline voice available for this line.",android.widget.Toast.LENGTH_LONG).show();done.run();return;}
             int best=options.get(0).getQuality(), top=1;while(top<options.size()&&options.get(top).getQuality()==best)top++;
             Voice selected=options.get(Math.floorMod(speaker.toLowerCase(Locale.ROOT).hashCode(),top));
             for(Voice v:options)if(v.getName().equals(choice)){selected=v;break;}
@@ -41,6 +51,6 @@ final class PartnerVoice {
         });
     }
     void done(String id){main.post(()->{if(id.equals(activeId)){Runnable r=completion;completion=null;activeId="";if(r!=null)r.run();}});}
-    void stop(){activeId="";completion=null;pending.clear();if(tts!=null)tts.stop();}
-    void close(){closed=true;stop();if(tts!=null){tts.shutdown();tts=null;}}
+    void stop(){neural.stop();activeId="";completion=null;pending.clear();if(tts!=null)tts.stop();}
+    void close(){closed=true;stop();neural.close();if(tts!=null){tts.shutdown();tts=null;}}
 }

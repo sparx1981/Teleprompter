@@ -11,16 +11,19 @@ final class Dialogue {
         final String name;final int start,end;
         Turn(String name,int start,int end){this.name=name;this.start=start;this.end=end;}
     }
-    final String source;final ArrayList<Turn> turns=new ArrayList<>();final List<String> speakers=new ArrayList<>();
+    final String source;final int preambleEnd;final ArrayList<Turn> turns=new ArrayList<>();final List<String> speakers=new ArrayList<>();
     Dialogue(String source){
         this.source=source;
         ArrayList<String> names=new ArrayList<>();ArrayList<Integer> starts=new ArrayList<>(),ends=new ArrayList<>();
         Matcher m=EXPLICIT.matcher(source);while(m.find()){names.add(m.group(1).trim());starts.add(m.start());ends.add(m.end());}
-        if(names.isEmpty()){
-            m=SIMPLE.matcher(source);while(m.find()){names.add(m.group(1).trim());starts.add(m.start());ends.add(m.end());}
-            HashSet<String> unique=new HashSet<>();for(String n:names)unique.add(n.toLowerCase(Locale.ROOT));
-            if(unique.size()<2){names.clear();starts.clear();ends.clear();}
+        ArrayList<String> conventional=new ArrayList<>();ArrayList<Integer> conventionalStart=new ArrayList<>(),conventionalEnd=new ArrayList<>();
+        m=SIMPLE.matcher(source);while(m.find()){conventional.add(m.group(1).trim());conventionalStart.add(m.start());conventionalEnd.add(m.end());}
+        HashSet<String> unique=new HashSet<>();for(String n:conventional)unique.add(n.toLowerCase(Locale.ROOT));
+        // Preserve conventional speakers when the user inserts an explicit tag into an imported dialogue.
+        if(unique.size()>=2||(!names.isEmpty()&&unique.size()==1&&names.stream().anyMatch(n->unique.contains(n.toLowerCase(Locale.ROOT))))){
+            for(int i=0;i<conventional.size();i++){int start=conventionalStart.get(i);int j=0;while(j<starts.size()&&starts.get(j)<start)j++;names.add(j,conventional.get(i));starts.add(j,start);ends.add(j,conventionalEnd.get(i));}
         }
+        preambleEnd=starts.isEmpty()?0:starts.get(0);
         for(int i=0;i<names.size();i++){
             String n=names.get(i);for(String already:speakers)if(already.equalsIgnoreCase(n)){n=already;break;}
             if(!speakers.contains(n))speakers.add(n);
@@ -39,9 +42,8 @@ final class Dialogue {
         if(turns.isEmpty()){out.source(0,source.length());return;}
         boolean assigned=mode==SpokenParts.ALL||mode==SpokenParts.SPECIFIC;
         boolean all=assigned||role==null||role.isEmpty()||!speakers.contains(role);
-        // Preamble is a visual cue in role mode; all-speaker mode retains it as ordinary text.
-        Matcher first=EXPLICIT.matcher(source);if(!first.find())first=SIMPLE.matcher(source);
-        if(first.find(0)&&first.start()>0&&!source.substring(0,first.start()).trim().isEmpty()&&all){out.source(0,first.start());out.text("\n\n");}
+        // Unassigned opening text is always human-readable, never synthesized.
+        if(preambleEnd>0&&!source.substring(0,preambleEnd).trim().isEmpty()){out.source(0,preambleEnd);out.text("\n\n");}
         boolean otherSinceOwn=false, wroteOwn=false;
         for(Turn turn:turns){
             boolean auto=assigned?SpokenParts.speaks(mode,excluded,turn.name):mode==SpokenParts.LEGACY&&speak&&!all&&!turn.name.equals(role);

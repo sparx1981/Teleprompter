@@ -154,7 +154,7 @@ final class PromptView extends View {
     }
     long lastNotify=0;
     @Override public boolean onTouchEvent(MotionEvent e){
-        switch(e.getActionMasked()){
+        if(!isEnabled())return false;switch(e.getActionMasked()){
             case MotionEvent.ACTION_DOWN:startY=e.getY();startOffset=offset;dragged=false;return true;
             case MotionEvent.ACTION_MOVE:float d=e.getY()-startY;if(Math.abs(d)>dp(8))dragged=true;if(dragged){if(playing)pause();float pos=Math.max(0,Math.min(max,startOffset-d*(s.flip?-1:1)));if(wordFollow)seekChar(charAt(pos));else seek(pos/max);}return true;
             case MotionEvent.ACTION_UP:if(!dragged){performClick();toggle();}return true;
