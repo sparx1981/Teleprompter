@@ -1,6 +1,8 @@
 # Teleprompter — Polymorphic Studios
 
-Version 1.5.3
+Version 1.5.4
+
+Refined library, editor, onboarding, settings and reader layouts. Window-width-based library columns and reader panels, persistent live settings preview, accessible native buttons, compact action menus and keyboard-aware editing. See [DESIGN.md](DESIGN.md).
 
 Reader controls can automatically hide WPM buttons in word-follow mode (on by default, configurable per script under Pacing and for new scripts in setup). Fixed speed and pause-on-silence keep WPM controls, including when recognition falls back to fixed speed. Recording mode explains video and microphone capture, how to start and stop, and where takes are saved before requesting permissions.
 

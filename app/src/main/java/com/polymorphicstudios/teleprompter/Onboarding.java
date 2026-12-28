@@ -71,12 +71,12 @@ final class Onboarding {
         LinearLayout nav=a.row();
         if(step!=0){a.weighted(nav,a.button("Back",false,this::back));a.gap(nav,10);}
         continueButton=a.button(step==5?(first?"Finish setup":"Save defaults"):"Continue",true,this::next);a.weighted(nav,continueButton);a.add(frame,nav,-2);
-        a.gap(frame,6);TextView hint=a.text("Defaults for new scripts · adjustable per script",11,MainActivity.MUTED);hint.setGravity(Gravity.CENTER);a.add(frame,hint,22);
+        a.gap(frame,6);TextView hint=a.text("Defaults for new scripts · adjustable per script",11,MainActivity.MUTED);hint.setGravity(Gravity.CENTER);a.add(frame,hint,-2);
         frame.setFocusableInTouchMode(true);frame.requestFocus();
         rendering=false;
     }
     void heading(String title,String subtitle){
-        TextView h=a.heading(title,29);h.setGravity(Gravity.START);a.add(body,h,-2);a.gap(body,8);
+        TextView h=a.heading(title,27);h.setGravity(Gravity.START);a.add(body,h,-2);a.gap(body,8);
         TextView s=a.text(subtitle,15,MainActivity.MUTED);s.setGravity(Gravity.START);a.add(body,s,-2);a.gap(body,21);
     }
     void section(String label){a.add(body,a.heading(label,17),-2);a.gap(body,10);}
@@ -84,8 +84,8 @@ final class Onboarding {
         LinearLayout card=a.row();card.setPadding(a.d(16),a.d(15),a.d(16),a.d(15));card.setGravity(Gravity.CENTER_VERTICAL);
         GradientDrawable border=a.shape(selected?0xff203b36:MainActivity.PANEL,14);border.setStroke(a.d(selected?2:1),selected?MainActivity.MINT:MainActivity.LINE);card.setBackground(border);
         LinearLayout words=a.col();a.add(words,a.heading(title,17),-2);if(!description.isEmpty()){a.gap(words,5);a.add(words,a.text(description,13,MainActivity.MUTED),-2);}a.weighted(card,words);a.gap(card,12);
-        TextView indicator=a.text(selected?"✓":"○",22,selected?MainActivity.MINT:MainActivity.MUTED);indicator.setGravity(Gravity.CENTER);card.addView(indicator,new LinearLayout.LayoutParams(a.d(28),a.d(32)));
-        card.setClickable(true);card.setFocusable(true);card.setContentDescription(title+", "+description+(selected?", selected":""));card.setOnClickListener(v->action.run());
+        RadioButton indicator=new RadioButton(a);indicator.setChecked(selected);indicator.setClickable(false);indicator.setFocusable(false);indicator.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);card.addView(indicator,new LinearLayout.LayoutParams(a.d(32),a.d(40)));
+        card.setClickable(true);card.setFocusable(true);card.setSelected(selected);card.setContentDescription(title+", "+description+(selected?", selected":""));card.setOnClickListener(v->action.run());
         a.add(parent,card,-2);a.gap(parent,10);return card;
     }
     void primary(){
@@ -121,7 +121,7 @@ final class Onboarding {
         }
         a.gap(body,10);section("Speaker voices");
         for(int i=0;i<profile.names.size();i++){final int index=i;String name=profile.name(i);
-            if(profile.spokenMode==SpokenParts.SPECIFIC){Switch sw=new Switch(a);sw.setText(name+" · read aloud");sw.setTextColor(MainActivity.INK);sw.setChecked(SpokenParts.speaks(profile.spokenMode,profile.spokenExclusions,name));sw.setOnCheckedChangeListener((v,c)->{profile.spokenExclusions=SpokenParts.set(profile.spokenExclusions,name,c);refreshAtCurrentScroll();});a.add(body,sw,48);}
+            if(profile.spokenMode==SpokenParts.SPECIFIC){Switch sw=new Switch(a);sw.setText(name+" · read aloud");sw.setTextColor(MainActivity.INK);sw.setChecked(SpokenParts.speaks(profile.spokenMode,profile.spokenExclusions,name));sw.setOnCheckedChangeListener((v,c)->{profile.spokenExclusions=SpokenParts.set(profile.spokenExclusions,name,c);refreshAtCurrentScroll();});sw.setMinHeight(a.d(48));a.add(body,sw,-2);}
             if(!SpokenParts.speaks(profile.spokenMode,profile.spokenExclusions,name)){a.add(body,a.text(name+" · read by a person",13,MainActivity.MUTED),-2);continue;}
             LinearLayout r=a.row();LinearLayout info=a.col();a.add(info,a.heading(name,16),-2);a.add(info,a.text(VoicePicker.label(a,profile.voices.get(i)),12,MainActivity.MUTED),-2);a.weighted(r,info);r.addView(a.button("Choose voice",false,()->VoicePicker.choose(a,name,profile.voices.get(index),key->{profile.voices.set(index,key);storeDraft();refreshAtCurrentScroll();})));a.add(body,r,-2);a.gap(body,9);
         }
@@ -137,7 +137,7 @@ final class Onboarding {
     }
     void slider(String label,int min,int max,int value,String unit,IntConsumer update){
         TextView t=a.heading(label+" · "+value+unit,16);a.add(body,t,-2);SeekBar slider=new SeekBar(a);slider.setMax(max-min);slider.setProgress(value-min);
-        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean user){if(user){int v=min+p;t.setText(label+" · "+v+unit);update.accept(v);}}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){storeDraft();}});a.add(body,slider,44);a.gap(body,8);
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean user){if(user){int v=min+p;t.setText(label+" · "+v+unit);update.accept(v);}}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){storeDraft();}});a.add(body,slider,48);a.gap(body,8);
     }
     void display(){
         heading("Make it comfortable to read","Set basic display preferences for your phone, tablet or mirrored teleprompter rig.");
@@ -145,16 +145,16 @@ final class Onboarding {
         TextView sample=a.text("Speak naturally.\nLook up and connect.",profile.size,profile.color==2?0xff171b20:profile.color==1?0xffffe0a0:MainActivity.INK);sample.setGravity(profile.center?Gravity.CENTER:Gravity.START);sample.setScaleX(profile.mirror?-1:1);a.add(preview,sample,-2);a.add(body,preview,-2);a.gap(body,16);
         slider("Text size",18,100,profile.size," sp",v->{profile.size=v;sample.setTextSize(v);});
         slider("Start countdown",0,10,profile.countdown," sec",v->profile.countdown=v);
-        Switch mirror=new Switch(a);mirror.setText("Mirror horizontally (reflective glass)");mirror.setTextColor(MainActivity.INK);mirror.setChecked(profile.mirror);mirror.setOnCheckedChangeListener((v,c)->{profile.mirror=c;sample.setScaleX(c?-1:1);});a.add(body,mirror,52);
-        Switch center=new Switch(a);center.setText("Centre text");center.setTextColor(MainActivity.INK);center.setChecked(profile.center);center.setOnCheckedChangeListener((v,c)->{profile.center=c;sample.setGravity(c?Gravity.CENTER:Gravity.START);});a.add(body,center,52);
-        Switch hide=new Switch(a);hide.setText("Hide unused reader controls");hide.setTextColor(MainActivity.INK);hide.setChecked(profile.hideUnusedControls);hide.setOnCheckedChangeListener((v,c)->profile.hideUnusedControls=c);a.add(body,hide,52);
+        Switch mirror=new Switch(a);mirror.setText("Mirror horizontally (reflective glass)");mirror.setTextColor(MainActivity.INK);mirror.setChecked(profile.mirror);mirror.setOnCheckedChangeListener((v,c)->{profile.mirror=c;sample.setScaleX(c?-1:1);});mirror.setMinHeight(a.d(52));a.add(body,mirror,-2);
+        Switch center=new Switch(a);center.setText("Centre text");center.setTextColor(MainActivity.INK);center.setChecked(profile.center);center.setOnCheckedChangeListener((v,c)->{profile.center=c;sample.setGravity(c?Gravity.CENTER:Gravity.START);});center.setMinHeight(a.d(52));a.add(body,center,-2);
+        Switch hide=new Switch(a);hide.setText("Hide unused reader controls");hide.setTextColor(MainActivity.INK);hide.setChecked(profile.hideUnusedControls);hide.setOnCheckedChangeListener((v,c)->profile.hideUnusedControls=c);hide.setMinHeight(a.d(52));a.add(body,hide,-2);
         a.add(body,a.text("Hide WPM buttons when following your spoken words. They return if fixed pacing is needed.",13,MainActivity.MUTED),-2);
         section("Reading theme");RadioGroup themes=new RadioGroup(a);
         for(String label:SetupProfile.THEMES){RadioButton r=new RadioButton(a);r.setId(View.generateViewId());r.setText(label);r.setTextColor(MainActivity.INK);themes.addView(r);}themes.check(themes.getChildAt(profile.color).getId());themes.setOnCheckedChangeListener((g,id)->{profile.color=g.indexOfChild(g.findViewById(id));preview.setBackground(a.shape(profile.color==2?0xfff7f4eb:0xff080a0d,13));sample.setTextColor(profile.color==2?0xff171b20:profile.color==1?0xffffe0a0:MainActivity.INK);});a.add(body,themes,-2);
     }
     void review(){
         heading("Try your settings","Try your pace, reading guide, microphone and voices on a temporary test script. You can return to adjust these defaults or skip the test.");
-        a.add(body,a.button("▶ Start quick test",true,a::testSetup),52);a.gap(body,16);
+        a.add(body,a.button("Start quick test",true,a::testSetup),-2);a.gap(body,16);
         a.add(body,a.text("These defaults apply to new and imported scripts. Each script can be customised independently. Existing scripts, their text and progress stay unchanged.",13,MainActivity.MUTED),-2);a.gap(body,10);
         summary("Primary use",profile.multi?"Multiple speakers":"Solo speaker",0);
         if(profile.multi){summary("Cast",profile.names.size()+" speakers",1);summary("Who reads aloud?",profile.spokenMode<0?SetupProfile.PLAYBACK[profile.playback]:SpokenParts.LABELS[profile.spokenMode],2);if(profile.spokenMode==SpokenParts.NONE)summary("Human lines",profile.roleName(),2);else for(int i=0;i<profile.names.size();i++)summary(profile.name(i),SpokenParts.speaks(profile.spokenMode,profile.spokenExclusions,profile.name(i))?VoicePicker.label(a,profile.voices.get(i)):"Read by a person",2);}

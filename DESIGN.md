@@ -1,0 +1,24 @@
+# Teleprompter design
+
+## Purpose
+
+Operate-mode Android tool for confident delivery. Prioritise the live script and the solo speaker, then make dialogue, rehearsal and recording accessible without crowding the stage. Preserve the Polymorphic Studios dark/mint visual identity, offline features and existing script data.
+
+## Hierarchy and tokens
+
+- Background #111A21, raised surface #202C35, outline #35454E, foreground #F3F6F8, muted #A8B5C3, primary #83DFCF with dark foreground. Use mint for primary action, selection and live status, not every metadata label.
+- Android system sans. Library title 26sp, section 18–20sp, card title 19sp, controls 14sp, metadata 12–13sp. Reading type remains user-configurable.
+- Window margins 12/16/24dp; 8dp adjacent actions; 16dp section rhythm; 48dp minimum interactive targets. Native Button ripple and focus outline; text buttons for secondary actions. Card shape 13dp.
+- Do not replace the stage with controls. Keep playback primary, progress visible, and conditional WPM controls. Record mode prioritises the record action. Less frequent tools live in labelled popup menus.
+
+## Layout rules
+
+- Library: scrollable search, import, filters and cards; one column below 680dp, two at 680dp, three at 1080dp. Search and import share a row from 720dp; content capped at 1240dp. Empty states reflect the active filter.
+- Editor: title, format tools and text before footer. Footer has More (Share/Record), Settings and Start prompter. Text measure constrained to 880dp. Footer yields to IME; entry is preserved when rotating.
+- Reader: portrait controls below stage; side controls in expanded windows or short wide windows. Side controls scroll, stage stays weighted. Full screen removes controls. Voice status separate from progress; fixed WPM time-left not shown in word-follow. Tools contains floating widget and conditional Studio preparation.
+- Settings: horizontally scrollable tabs, grouping by task, preview stays visible beside scrollable controls on wide/short windows and above them in compact windows. Photos follow speaker assignments.
+- Onboarding: bounded width, scrollable questions, native selection indicators, flexible label heights, anchored navigation.
+
+## Verification
+
+Window rules are tested in JVM tests. Native render, TalkBack, font scaling, IME, rotation and camera/recording need verification on actual Android phone and tablet; no screenshots are claimed from a desktop simulation.

@@ -8,6 +8,10 @@ import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.*;
 import android.provider.Settings;
@@ -26,7 +30,7 @@ public class MainActivity extends Activity {
     final ExecutorService io=Executors.newSingleThreadExecutor();
     Script current; LinearLayout root, list; EditText titleEdit, bodyEdit; PromptView prompt; TextView play, stats, pace, recordStatus, slower, faster; SeekBar seek; boolean movingSeek, runLogged, recording;
     String pendingPhotoScript="",pendingPhotoName="";Runnable photoRefresh;
-    String screen="library", query=""; int libraryFilter=0; long runStart; VoiceGate voice; android.hardware.Camera camera; android.media.MediaRecorder recorder; java.io.File recordingFile; boolean cameraMode, immersive; LinearLayout readerControls; View readerHeader, readerHeaderGap, slowerGap, fasterGap; TextView exitFull;
+    String screen="library", query=""; int libraryFilter=0; long runStart; VoiceGate voice; android.hardware.Camera camera; android.media.MediaRecorder recorder; java.io.File recordingFile; boolean cameraMode, immersive; LinearLayout readerControls; View readerHeader, readerHeaderGap, slowerGap, fasterGap, readerPanel, editorFooter; TextView speechStatus; TextView exitFull;
     final Handler handler=new Handler(Looper.getMainLooper());
     SetupProfile setupProfile=new SetupProfile(); Onboarding onboarding; boolean launchIntentHandled=false;
     volatile OfflineSpeech offline; CaptureAudio recordedAudio; boolean finalisingTake; SpeechMatcher matcher; int speechRevision=-1; String speechState=""; boolean speechError, speechListening; PartnerVoice partnerVoice;
@@ -80,35 +84,65 @@ public class MainActivity extends Activity {
     GradientDrawable outlined(int color){GradientDrawable g=shape(color,13);g.setStroke(d(1),LINE);return g;}
     TextView text(String v,int size,int color){TextView t=new TextView(this);t.setText(v);t.setTextSize(size);t.setTextColor(color);t.setGravity(Gravity.CENTER_VERTICAL);t.setFontFeatureSettings("kern");return t;}
     TextView heading(String v,int size){TextView t=text(v,size,INK);t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));return t;}
-    TextView button(String v,boolean primary,Runnable r){TextView t=text(v,14,primary?BG:INK);t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));t.setGravity(Gravity.CENTER);t.setPadding(d(13),d(10),d(13),d(10));t.setMinHeight(d(48));t.setBackground(primary?shape(MINT,8):outlined(PANEL));t.setClickable(true);t.setFocusable(true);t.setOnClickListener(x->r.run());return t;}
+    int windowWidth(){return getResources().getConfiguration().screenWidthDp;}
+    int windowHeight(){return getResources().getConfiguration().screenHeightDp;}
+    Drawable controlBackground(boolean primary,boolean quiet){
+        int fill=primary?MINT:quiet?Color.TRANSPARENT:PANEL;
+        GradientDrawable normal=shape(fill,10);if(!primary&&!quiet)normal.setStroke(d(1),LINE);
+        GradientDrawable focused=shape(fill,10);focused.setStroke(d(2),primary?BG:MINT);
+        StateListDrawable states=new StateListDrawable();states.addState(new int[]{android.R.attr.state_focused},focused);states.addState(new int[]{},normal);
+        return new RippleDrawable(ColorStateList.valueOf(primary?0x33111a21:0x3083dfcf),states,shape(Color.WHITE,10));
+    }
+    TextView button(String v,boolean primary,Runnable r){return action(v,primary,false,r);}
+    TextView quietButton(String v,Runnable r){return action(v,false,true,r);}
+    TextView action(String v,boolean primary,boolean quiet,Runnable r){
+        Button t=new Button(this);t.setText(v);t.setAllCaps(false);t.setTextSize(14);t.setTextColor(primary?BG:quiet?MINT:INK);
+        t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));t.setGravity(Gravity.CENTER);t.setPadding(d(12),d(8),d(12),d(8));
+        t.setMinimumWidth(d(UiLayout.TOUCH));t.setMinWidth(d(UiLayout.TOUCH));t.setMinimumHeight(d(UiLayout.TOUCH));t.setMinHeight(d(UiLayout.TOUCH));
+        t.setStateListAnimator(null);t.setBackgroundTintList(null);t.setBackground(controlBackground(primary,quiet));t.setOnClickListener(x->r.run());return t;
+    }
+    void sectionHeading(LinearLayout box,String title){gap(box,UiLayout.SECTION);add(box,heading(title,18),-2);gap(box,UiLayout.GAP);}
+    void menu(TextView anchor,String[] names,java.util.function.IntConsumer selected){
+        PopupMenu menu=new PopupMenu(this,anchor);for(int i=0;i<names.length;i++)menu.getMenu().add(0,i,i,names[i]);menu.setOnMenuItemClickListener(i->{selected.accept(i.getItemId());return true;});menu.show();
+    }
     void add(LinearLayout parent,View v,int height){parent.addView(v,new LinearLayout.LayoutParams(-1,height<0?height:d(height)));}
     void gap(LinearLayout parent,int size){View v=new View(this);parent.addView(v,new LinearLayout.LayoutParams(parent.getOrientation()==LinearLayout.HORIZONTAL?d(size):1,parent.getOrientation()==LinearLayout.HORIZONTAL?1:d(size)));}
     void weighted(LinearLayout parent,View v){parent.addView(v,new LinearLayout.LayoutParams(0,-2,1));}
-    void base(String name){screen=name;immersive=false;root=col();root.setBackgroundColor(BG);root.setPadding(d(18),d(10),d(18),d(12));setContentView(root);
-        if(Build.VERSION.SDK_INT>=35){root.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets b=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(d(18)+b.left,d(10)+b.top,d(18)+b.right,d(12)+b.bottom);return i;});root.requestApplyInsets();}
+    void base(String name){screen=name;immersive=false;editorFooter=null;root=col();root.setBackgroundColor(BG);int margin=name.equals("editor")?UiLayout.contentMargin(windowWidth(),880):name.equals("library")?UiLayout.contentMargin(windowWidth(),1240):UiLayout.margin(windowWidth());root.setPadding(d(margin),d(8),d(margin),d(12));setContentView(root);
+        if(Build.VERSION.SDK_INT>=35){root.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets b=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()),ime=i.getInsets(WindowInsets.Type.ime());int inset=immersive&&"reader".equals(screen)?0:d(margin);v.setPadding(inset+b.left,(immersive?0:d(8))+b.top,inset+b.right,(immersive?0:d(12))+Math.max(b.bottom,ime.bottom));if(editorFooter!=null)editorFooter.setVisibility(i.isVisible(WindowInsets.Type.ime())?View.GONE:View.VISIBLE);return i;});root.requestApplyInsets();}
         getWindow().getDecorView().setSystemUiVisibility(0);if(Build.VERSION.SDK_INT>=30&&getWindow().getInsetsController()!=null)getWindow().getInsetsController().show(WindowInsets.Type.systemBars());getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
     void toast(String t){Toast.makeText(this,t,Toast.LENGTH_LONG).show();}
     void library(){
         stopSession();saveEditor();save();base("library");current=null;
-        LinearLayout bar=row();LinearLayout brand=col();TextView mark=text("POLYMORPHIC STUDIOS",10,MINT);mark.setLetterSpacing(.16f);add(brand,mark,-2);add(brand,heading("Teleprompter",30),-2);weighted(bar,brand);bar.addView(button("+ New script",true,this::newScript));add(root,bar,-2);
-        gap(root,12);LinearLayout section=row();TextView subtitle=text("Your scripts",19,INK);subtitle.setTypeface(Typeface.DEFAULT_BOLD);weighted(section,subtitle);section.addView(button("New script defaults",false,()->startSetup(false)));add(root,section,-2);gap(root,9);
-        EditText search=field("Search scripts",query,false);search.setSingleLine(true);add(root,search,52);gap(root,12);
-        LinearLayout actions=row();weighted(actions,button("Import file",false,this::chooseFile));gap(actions,8);weighted(actions,button("Import link",false,()->linkDialog("")));add(root,actions,-2);
-        gap(root,12);LinearLayout filters=row();String[] filterNames={"All scripts","Favourites","Rehearsed"};for(int i=0;i<filterNames.length;i++){final int f=i;if(i>0)gap(filters,6);weighted(filters,button(filterNames[i],libraryFilter==i,()->{libraryFilter=f;library();}));}add(root,filters,-2);gap(root,12);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);list=col();scroll.addView(list);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        refill();search.addTextChangedListener(watch(()->{query=search.getText().toString();refill();}));
+        LinearLayout bar=row();LinearLayout brand=col();TextView mark=text("POLYMORPHIC STUDIOS",10,MINT);mark.setLetterSpacing(.10f);add(brand,mark,-2);add(brand,heading("Teleprompter",26),-2);weighted(bar,brand);gap(bar,8);bar.addView(button("+ New script",true,this::newScript));add(root,bar,-2);gap(root,12);
+        // Scroll the whole library body so search/import remain reachable on short windows.
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);LinearLayout content=col();scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout section=row();weighted(section,heading("Your scripts",20));gap(section,8);section.addView(quietButton("New script defaults",()->startSetup(false)));add(content,section,-2);gap(content,4);
+        EditText search=field("Search scripts",query,false);search.setSingleLine(true);search.setMinHeight(d(48));
+        LinearLayout actions=row();weighted(actions,button("Import file",false,this::chooseFile));gap(actions,8);weighted(actions,button("Import link",false,()->linkDialog("")));
+        if(UiLayout.wideToolbar(windowWidth())){LinearLayout tools=row();tools.addView(search,new LinearLayout.LayoutParams(0,-2,1));gap(tools,12);tools.addView(actions,new LinearLayout.LayoutParams(d(280),-2));add(content,tools,-2);}
+        else{add(content,search,-2);gap(content,8);add(content,actions,-2);}
+        gap(content,12);LinearLayout filters=row();String[] filterNames={"All scripts","Favourites","Rehearsed"};ArrayList<TextView> filterButtons=new ArrayList<>();
+        for(int i=0;i<filterNames.length;i++){final int f=i;if(i>0)gap(filters,8);TextView tab=button(filterNames[i],libraryFilter==i,()->{libraryFilter=f;for(int n=0;n<filterButtons.size();n++){TextView item=filterButtons.get(n);item.setBackground(controlBackground(n==f,n!=f));item.setTextColor(n==f?BG:MINT);item.setSelected(n==f);}refill();});tab.setPadding(d(4),d(8),d(4),d(8));tab.setBackground(controlBackground(libraryFilter==i,libraryFilter!=i));tab.setTextColor(libraryFilter==i?BG:MINT);tab.setSelected(libraryFilter==i);filterButtons.add(tab);weighted(filters,tab);}
+        add(content,filters,-2);gap(content,12);list=col();add(content,list,-2);
+        refill();search.addTextChangedListener(watch(()->{query=search.getText().toString();refill();}));root.setFocusableInTouchMode(true);root.requestFocus();
     }
-    void refill(){if(list==null)return;list.removeAllViews();ArrayList<Script> sorted=new ArrayList<>(scripts);sorted.sort((a,b)->a.pinned!=b.pinned?(a.pinned?-1:1):Long.compare(b.modified,a.modified));String q=query.toLowerCase(Locale.ROOT);int shown=0;boolean grid=getResources().getConfiguration().screenWidthDp>=680;LinearLayout cardRow=null;
+    void refill(){if(list==null)return;list.removeAllViews();ArrayList<Script> sorted=new ArrayList<>(scripts);sorted.sort((a,b)->a.pinned!=b.pinned?(a.pinned?-1:1):Long.compare(b.modified,a.modified));String q=query.toLowerCase(Locale.ROOT);int shown=0,columns=UiLayout.columns(windowWidth());LinearLayout cardRow=null;
         for(Script s:sorted){if(libraryFilter==1&&!s.pinned||libraryFilter==2&&s.runs==0)continue;if(!s.title.toLowerCase(Locale.ROOT).contains(q)&&!s.text.toLowerCase(Locale.ROOT).contains(q))continue;shown++;
-            LinearLayout card=col();card.setPadding(d(16),d(14),d(16),d(12));card.setBackground(outlined(PANEL));
-            LinearLayout top=row();TextView t=heading((s.pinned?"★  ":"")+s.title,20);t.setMaxLines(2);weighted(top,t);top.addView(button("•••",false,()->scriptMenu(s)));add(card,top,-2);
-            TextView meta=text(s.words()+" words   •   "+s.estimate()+" at "+s.wpm+" WPM"+(!new Dialogue(s.text).speakers.isEmpty()?"   •   "+new Dialogue(s.text).speakers.size()+" speakers":"")+(s.runs>0?"   •   "+s.runs+" takes":""),12,MINT);add(card,meta,-2);if(!s.source.isEmpty())add(card,text("Linked · "+LinkedRevision.status(s),11,MUTED),-2);gap(card,8);
-            TextView preview=text(s.text.trim().isEmpty()?"Nothing written yet":new Dialogue(s.text).plain("",false).replaceAll("\\[CUE:[^\\]]*\\]","").trim().replaceAll("\\s+"," "),14,MUTED);preview.setMaxLines(2);preview.setEllipsize(android.text.TextUtils.TruncateAt.END);add(card,preview,-2);gap(card,10);
-            ArrayList<String> cast=s.cast();if(!cast.isEmpty()){TextView tags=text(android.text.TextUtils.join("  ·  ",cast),12,MINT);tags.setMaxLines(2);add(card,tags,-2);gap(card,8);}
-            LinearLayout controls=row();weighted(controls,button(s.progress>.01&&s.progress<.99?"▶ Resume":"▶ Prompter",true,()->openReader(s,false)));gap(controls,8);controls.addView(button("Edit",false,()->editor(s)));add(card,controls,-2);if(grid){if((shown-1)%2==0){cardRow=row();cardRow.setGravity(Gravity.TOP);add(list,cardRow,-2);gap(list,10);}else gap(cardRow,10);weighted(cardRow,card);}else{add(list,card,-2);gap(list,10);}
-        }if(grid&&shown%2==1&&cardRow!=null){gap(cardRow,10);weighted(cardRow,new View(this));}if(shown==0){TextView empty=text(query.isEmpty()?"No scripts yet. Create or import one to get started.":"No matching scripts.",16,MUTED);empty.setGravity(Gravity.CENTER);add(list,empty,120);}
+            Dialogue dialogue=new Dialogue(s.text);LinearLayout card=col();card.setPadding(d(14),d(10),d(14),d(14));card.setBackground(outlined(PANEL));
+            LinearLayout top=row();TextView t=heading(s.title,19);t.setMaxLines(2);t.setEllipsize(TextUtils.TruncateAt.END);weighted(top,t);gap(top,8);TextView options=quietButton("More",()->scriptMenu(s));options.setContentDescription("More options for "+s.title);top.addView(options);add(card,top,-2);
+            TextView meta=text(s.words()+" words  ·  "+s.estimate()+" at "+s.wpm+" WPM"+(!dialogue.speakers.isEmpty()?"  ·  "+dialogue.speakers.size()+" speakers":"")+(s.runs>0?"  ·  "+s.runs+(s.runs==1?" take":" takes"):""),12,MUTED);add(card,meta,-2);
+            if(s.pinned){gap(card,4);add(card,text("Favourite",12,MINT),-2);}if(!s.source.isEmpty()){gap(card,4);add(card,text("Linked · "+LinkedRevision.status(s),12,MUTED),-2);}gap(card,8);
+            TextView preview=text(s.text.trim().isEmpty()?"Nothing written yet":dialogue.plain("",false).replaceAll("\\[CUE:[^\\]]*\\]","").trim().replaceAll("\\s+"," "),14,INK);preview.setMaxLines(2);preview.setEllipsize(TextUtils.TruncateAt.END);add(card,preview,-2);
+            ArrayList<String> cast=s.cast();if(!cast.isEmpty()){gap(card,8);TextView tags=text(TextUtils.join("  ·  ",cast),12,MUTED);tags.setMaxLines(2);tags.setEllipsize(TextUtils.TruncateAt.END);add(card,tags,-2);}gap(card,12);
+            LinearLayout controls=row();weighted(controls,button(s.progress>.01&&s.progress<.99?"Resume":"Prompter",true,()->openReader(s,false)));gap(controls,8);controls.addView(quietButton("Edit",()->editor(s)));add(card,controls,-2);
+            if(columns>1){if((shown-1)%columns==0){cardRow=row();cardRow.setGravity(Gravity.TOP);add(list,cardRow,-2);gap(list,12);}else gap(cardRow,12);weighted(cardRow,card);}else{add(list,card,-2);gap(list,12);}
+        }
+        if(columns>1&&shown%columns!=0&&cardRow!=null)for(int i=shown%columns;i<columns;i++){gap(cardRow,12);weighted(cardRow,new View(this));}
+        if(shown==0){LinearLayout empty=col();empty.setPadding(d(16),d(28),d(16),d(28));TextView heading=heading(query.isEmpty()?(libraryFilter==1?"No favourites yet":libraryFilter==2?"No rehearsed scripts yet":"No scripts yet"):"No matching scripts",20);heading.setGravity(Gravity.CENTER);add(empty,heading,-2);gap(empty,8);TextView hint=text(!query.isEmpty()?"Try a different search.":libraryFilter==1?"Use a script’s More menu to add it to favourites.":libraryFilter==2?"Complete a rehearsal to see it here.":"Create or import a script to get started.",14,MUTED);hint.setGravity(Gravity.CENTER);add(empty,hint,-2);add(list,empty,-2);}
     }
-    EditText field(String hint,String value,boolean multi){EditText e=new EditText(this);e.setTextColor(INK);e.setHintTextColor(MUTED);e.setTextSize(16);e.setHint(hint);e.setText(value);e.setPadding(d(14),d(12),d(14),d(12));e.setBackground(outlined(PANEL));e.setSingleLine(!multi);if(multi){e.setGravity(Gravity.TOP|Gravity.START);e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);e.setHorizontallyScrolling(false);}return e;}
+    EditText field(String hint,String value,boolean multi){EditText e=new EditText(this);e.setTextColor(INK);e.setHintTextColor(MUTED);e.setTextSize(16);e.setHint(hint);e.setText(value);e.setPadding(d(14),d(12),d(14),d(12));StateListDrawable fields=new StateListDrawable();GradientDrawable focus=outlined(PANEL);focus.setStroke(d(2),MINT);fields.addState(new int[]{android.R.attr.state_focused},focus);fields.addState(new int[]{},outlined(PANEL));e.setBackground(fields);e.setSingleLine(!multi);if(multi){e.setGravity(Gravity.TOP|Gravity.START);e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);e.setHorizontallyScrolling(false);}return e;}
     TextWatcher watch(Runnable r){return new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){r.run();}public void afterTextChanged(Editable e){}};}
     void newScript(){
         if(!setupProfile.multi){create("Untitled script","","");return;}
@@ -117,16 +151,18 @@ public class MainActivity extends Activity {
     void create(String title,String text,String source){Script s=setupProfile.newScript(title,text,source);scripts.add(s);save();editor(s);}
     void editor(Script s){
         stopSession();saveEditor();current=s;base("editor");
-        LinearLayout top=row();top.addView(button("‹ Library",false,this::library));gap(top,8);weighted(top,heading("Script editor",24));top.addView(button("Save",true,()->{saveEditor();save();hideKeyboard();toast("Script saved");}));add(root,top,-2);gap(root,15);
-        titleEdit=field("Script title",s.title,false);titleEdit.setFilters(new InputFilter[]{new InputFilter.LengthFilter(160)});add(root,titleEdit,54);gap(root,10);
-        TextView metrics=text("",12,MINT);
+        LinearLayout top=row();top.addView(button("‹ Library",false,this::library));gap(top,8);weighted(top,heading("Script editor",24));gap(top,8);top.addView(button("Save",true,()->{saveEditor();save();hideKeyboard();toast("Script saved");}));add(root,top,-2);gap(root,15);
+        titleEdit=field("Script title",s.title,false);titleEdit.setFilters(new InputFilter[]{new InputFilter.LengthFilter(160)});titleEdit.setMinHeight(d(52));add(root,titleEdit,-2);gap(root,8);
+        TextView metrics=text("",12,MUTED);
         if(!s.source.isEmpty()){LinearLayout link=row();weighted(link,text("Linked document\n"+LinkedRevision.status(s),12,MUTED));link.addView(button("Check",false,()->{saveEditor();checkLinked(s,()->editor(s),true);}));add(root,link,-2);}
         bodyEdit=field("Write or paste your script…",s.text,true);bodyEdit.setFilters(new InputFilter[]{new InputFilter.LengthFilter(300000)});bodyEdit.setText(RichText.render(s.text,s.styles,false));
         LinearLayout format=row();weighted(format,button("B  Format",false,this::formatDialog));gap(format,8);weighted(format,button("Cue",false,this::cueDialog));gap(format,8);weighted(format,button("Speaker",false,this::speakerDialog));add(root,format,-2);gap(root,8);root.addView(bodyEdit,new LinearLayout.LayoutParams(-1,0,1));gap(root,10);
         Runnable update=()->{RichText.editorTags(bodyEdit.getText());String value=bodyEdit.getText().toString();int n=Script.words(value);int speakers=new Dialogue(value).speakers.size();metrics.setText(n+" words  ·  "+Script.duration(Math.round(n*60.0/s.wpm))+" est."+(speakers>0?"  ·  "+speakers+" speakers":""));handler.removeCallbacks(autoSave);handler.postDelayed(autoSave,450);};
         bodyEdit.addTextChangedListener(watch(update));titleEdit.addTextChangedListener(watch(update));update.run();
-        add(root,metrics,26);LinearLayout tools=row();weighted(tools,button("Script settings",false,()->{saveEditor();settings(s,()->editor(s));}));gap(tools,8);weighted(tools,button("▶ Start prompter",true,()->{saveEditor();hideKeyboard();openReader(s,false);}));add(root,tools,-2);
-        LinearLayout more=row();weighted(more,button("Share",false,()->{saveEditor();share(s);}));gap(more,6);weighted(more,button("Record",false,()->{saveEditor();hideKeyboard();openReader(s,true);}));add(root,more,-2);
+        add(root,metrics,-2);gap(root,8);LinearLayout tools=row();editorFooter=tools;
+        TextView more=quietButton("More",()->{});more.setOnClickListener(v->menu(more,new String[]{"Share","Record"},i->{saveEditor();if(i==0)share(s);else{hideKeyboard();openReader(s,true);}}));tools.addView(more);gap(tools,8);
+        weighted(tools,button("Settings",false,()->{saveEditor();settings(s,()->editor(s));}));gap(tools,8);tools.addView(button("Start prompter",true,()->{saveEditor();hideKeyboard();openReader(s,false);}),new LinearLayout.LayoutParams(0,-2,1.45f));add(root,tools,-2);
+        if(Build.VERSION.SDK_INT<35)root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,orr,ob)->{if(editorFooter!=tools)return;int threshold=d(windowHeight()*.57f);tools.setVisibility(b-t<threshold?View.GONE:View.VISIBLE);});
         root.setFocusableInTouchMode(true);root.requestFocus();
     }
     final Runnable autoSave=()->{saveEditor();save();};
@@ -211,8 +247,8 @@ public class MainActivity extends Activity {
         if(bitmap!=null){ImageView avatar=new ImageView(this);avatar.setImageBitmap(bitmap);avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);avatar.setBackground(shape(PANEL,24));avatar.setClipToOutline(true);avatar.setContentDescription("Photo of "+name);line.addView(avatar,new LinearLayout.LayoutParams(d(46),d(46)));gap(line,10);}
         weighted(line,heading(name,16));line.addView(button(bitmap==null?"Add photo":"Change photo",false,()->chooseSpeakerPhoto(s,name,refresh)));add(box,line,-2);gap(box,6);
     }
-    void slider(LinearLayout box,String label,int min,int max,int value,String unit,IntConsumer change){TextView t=text(label+"  ·  "+value+unit,14,INK);add(box,t,30);SeekBar b=new SeekBar(this);b.setMax(max-min);b.setProgress(value-min);b.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar k,int p,boolean user){int n=p+min;t.setText(label+"  ·  "+n+unit);if(user)change.accept(n);}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){save();}});add(box,b,40);}
-    void switcher(LinearLayout b,String label,boolean checked,Consumer<Boolean> cb){Switch sw=new Switch(this);sw.setText(label);sw.setTextColor(INK);sw.setTextSize(15);sw.setChecked(checked);sw.setOnCheckedChangeListener((v,c)->{cb.accept(c);save();});add(b,sw,50);}
+    void slider(LinearLayout box,String label,int min,int max,int value,String unit,IntConsumer change){TextView t=text(label+"  ·  "+value+unit,14,INK);add(box,t,-2);SeekBar b=new SeekBar(this);b.setMax(max-min);b.setProgress(value-min);b.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar k,int p,boolean user){int n=p+min;t.setText(label+"  ·  "+n+unit);if(user)change.accept(n);}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){save();}});add(box,b,48);}
+    void switcher(LinearLayout b,String label,boolean checked,Consumer<Boolean> cb){Switch sw=new Switch(this);sw.setText(label);sw.setTextColor(INK);sw.setTextSize(15);sw.setChecked(checked);sw.setOnCheckedChangeListener((v,c)->{cb.accept(c);save();});sw.setMinHeight(d(48));sw.setPadding(0,d(8),0,d(8));add(b,sw,-2);}
     void radioOptions(LinearLayout box,String[] options,int selected,IntConsumer changed){
         RadioGroup group=new RadioGroup(this);
         for(String option:options){RadioButton b=new RadioButton(this);b.setId(View.generateViewId());b.setText(option);b.setTextColor(INK);b.setMinHeight(d(48));group.addView(b);}
@@ -223,50 +259,52 @@ public class MainActivity extends Activity {
         if(prompt!=null)stopSession();hideKeyboard();
         LinearLayout panel=col();panel.setPadding(d(14),d(6),d(14),d(8));
         add(panel,text("Changes apply only to this script.",13,MUTED),-2);gap(panel,8);
-        LinearLayout tabs=row();add(panel,tabs,-2);gap(panel,8);
-        ScrollView scroll=new ScrollView(this);LinearLayout box=col();box.setPadding(d(4),d(4),d(4),d(12));scroll.addView(box);
-        panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        HorizontalScrollView tabScroll=new HorizontalScrollView(this);tabScroll.setFillViewport(true);tabScroll.setHorizontalScrollBarEnabled(false);LinearLayout tabs=row();tabScroll.addView(tabs);add(panel,tabScroll,-2);gap(panel,8);
+        LinearLayout settingsContent=col();panel.addView(settingsContent,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout previewHost=col();ScrollView scroll=new ScrollView(this);LinearLayout box=col();box.setPadding(d(4),d(4),d(4),d(12));scroll.addView(box);
         String[] names={"Pacing","Display","Rig","Speakers"};
         int[] active={0};Runnable[] render={null};
         render[0]=()->{
-            tabs.removeAllViews();for(int i=0;i<names.length;i++){final int n=i;if(i>0)gap(tabs,4);TextView tab=button(names[i],active[0]==i,()->{active[0]=n;render[0].run();scroll.scrollTo(0,0);});tab.setPadding(d(3),d(8),d(3),d(8));tab.setTextSize(12);weighted(tabs,tab);}
-            box.removeAllViews();
+            tabs.removeAllViews();for(int i=0;i<names.length;i++){final int n=i;if(i>0)gap(tabs,8);TextView tab=action(names[i],active[0]==i,active[0]!=i,()->{active[0]=n;render[0].run();scroll.scrollTo(0,0);});tab.setSelected(active[0]==i);tab.setPadding(d(8),d(8),d(8),d(8));tabs.addView(tab,new LinearLayout.LayoutParams(-2,-2,1));}
+            box.removeAllViews();previewHost.removeAllViews();settingsContent.removeAllViews();
+            boolean side=active[0]==1&&UiLayout.previewSide(windowWidth(),windowHeight());settingsContent.setOrientation(side?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
+            if(active[0]==1){settingsContent.addView(previewHost,side?new LinearLayout.LayoutParams(0,-1,1):new LinearLayout.LayoutParams(-1,-2));gap(settingsContent,8);}
+            settingsContent.addView(scroll,side?new LinearLayout.LayoutParams(0,-1,1.15f):new LinearLayout.LayoutParams(-1,0,1));
             switch(active[0]){
                 case 0:
-                    add(box,heading("Pacing mode",18),36);
+                    add(box,heading("Pacing mode",18),-2);gap(box,8);
                     radioOptions(box,new String[]{"Fixed speed","Pause during silence","Follow spoken words (offline)"},s.speechMode,v->{if(v!=s.speechMode)s.progress=0;s.speechMode=v;s.voice=v==1;save();});
-                    gap(box,8);slider(box,"Reading pace",40,300,s.wpm," WPM",v->s.wpm=v);slider(box,"Start countdown",0,10,s.countdown," sec",v->s.countdown=v);
-                    switcher(box,"Loop at end",s.loop,v->s.loop=v);
+                    sectionHeading(box,"Speed and countdown");slider(box,"Reading pace",40,300,s.wpm," WPM",v->s.wpm=v);slider(box,"Start countdown",0,10,s.countdown," sec",v->s.countdown=v);
+                    sectionHeading(box,"Reader controls");switcher(box,"Loop at end",s.loop,v->s.loop=v);
                     switcher(box,"Hide unused reader controls",s.hideUnusedControls,v->s.hideUnusedControls=v);
                     add(box,text("Hide WPM buttons during word-follow. Turn this off to keep them visible but disabled. Speed controls return if word-follow falls back to fixed pacing.",13,MUTED),-2);
                     add(box,text("Voice-follow adjusts to your words, rather than a WPM setting. It uses offline speech recognition, with no API key. In-app recording shares one microphone with voice pacing. Floating mode uses fixed speed.",13,MUTED),-2);break;
                 case 1:
-                    add(box,heading("Typography and layout",18),36);
+                    add(box,heading("Typography and layout",18),-2);gap(box,8);
                     Script sample=new Script();ArrayList<String> sampleCast=s.cast();String first=sampleCast.isEmpty()?"Alex":sampleCast.get(0),second=sampleCast.size()>1?sampleCast.get(1):"Sam";
                     sample.text="[SPEAKER: "+first+"]\nSpeak naturally.\n\n[SPEAKER: "+second+"]\nTake your time. ";sample.spokenMode=SpokenParts.NONE;
                     Script demo=RichText.presentation(sample,false);demo.size=s.size;demo.spacing=s.spacing;demo.width=s.width;demo.focus=s.focus;demo.color=s.color;demo.center=s.center;demo.mirror=s.mirror;demo.flip=s.flip;demo.speakerColors=s.speakerColors;
-                    PromptView preview=new PromptView(this,demo);preview.setEnabled(false);preview.setContentDescription("Live text preview with sample speakers");add(box,preview,310);gap(box,8);Runnable repaint=()->{demo.size=s.size;demo.spacing=s.spacing;demo.width=s.width;demo.focus=s.focus;demo.color=s.color;demo.center=s.center;demo.speakerColors=s.speakerColors;preview.rebuild();};
+                    PromptView preview=new PromptView(this,demo);preview.setEnabled(false);preview.setContentDescription("Live text preview with sample speakers");add(previewHost,text("Live preview",12,MUTED),-2);gap(previewHost,4);if(side)previewHost.addView(preview,new LinearLayout.LayoutParams(-1,0,1));else add(previewHost,preview,UiLayout.previewHeight(windowHeight()));Runnable repaint=()->{demo.size=s.size;demo.spacing=s.spacing;demo.width=s.width;demo.focus=s.focus;demo.color=s.color;demo.center=s.center;demo.speakerColors=s.speakerColors;preview.rebuild();};
                     slider(box,"Text size",18,100,s.size," sp",v->{s.size=v;repaint.run();});slider(box,"Line spacing",0,100,s.spacing,"%",v->{s.spacing=v;repaint.run();});slider(box,"Text width",40,100,s.width,"%",v->{s.width=v;repaint.run();});slider(box,"Reading eye-line",20,70,s.focus,"%",v->{s.focus=v;repaint.run();});
-                    switcher(box,"Centre text",s.center,v->{s.center=v;repaint.run();});add(box,heading("Reading theme",16),36);
-                    radioOptions(box,SetupProfile.THEMES,s.color,v->{s.color=v;repaint.run();save();});gap(box,8);add(box,heading("Speaker colours",16),36);radioOptions(box,new String[]{"Standard theme","Speaker names only","Speaker dialogue only","Names and dialogue"},s.speakerColors,v->{s.speakerColors=v;repaint.run();save();});add(box,text("Each named speaker has a consistent, contrasting colour. Stage cues retain their own styling.",13,MUTED),-2);switcher(box,"Show assigned speaker photos in reader",s.showSpeakerPhotos,v->s.showSpeakerPhotos=v);break;
+                    switcher(box,"Centre text",s.center,v->{s.center=v;repaint.run();});sectionHeading(box,"Reading theme");
+                    radioOptions(box,SetupProfile.THEMES,s.color,v->{s.color=v;repaint.run();save();});sectionHeading(box,"Speaker colours");radioOptions(box,new String[]{"Standard theme","Speaker names only","Speaker dialogue only","Names and dialogue"},s.speakerColors,v->{s.speakerColors=v;repaint.run();save();});add(box,text("Each named speaker has a consistent, contrasting colour. Stage cues retain their own styling.",13,MUTED),-2);switcher(box,"Show assigned speaker photos in reader",s.showSpeakerPhotos,v->s.showSpeakerPhotos=v);break;
                 case 2:
-                    add(box,heading("Hardware and mirrors",18),36);
+                    add(box,heading("Hardware and mirrors",18),-2);gap(box,8);
                     switcher(box,"Horizontal mirror (reflective glass)",s.mirror,v->s.mirror=v);switcher(box,"Vertical flip",s.flip,v->s.flip=v);
                     add(box,text("Use mirror or flip only when your teleprompter glass or mounting orientation requires it.",13,MUTED),-2);break;
                 case 3:
                     ArrayList<String> cast=s.cast();
                     add(box,button("+ Add speaker",false,()->addCastSpeaker(s,render[0])),-2);gap(box,8);add(box,text("Studio voices included · offline",13,MINT),-2);
-                    if(!cast.isEmpty()){add(box,heading("Speaker photos (optional)",16),36);for(String name:cast)speakerPhotoRow(box,s,name,render[0]);gap(box,10);}
-                    add(box,heading("Who reads aloud?",18),36);
+                    sectionHeading(box,"Who reads aloud?");
                     if(cast.isEmpty()){add(box,text("No speakers detected. Add speaker tags in the editor, or import a script with named dialogue.",14,MUTED),-2);break;}
                     if(s.spokenMode==SpokenParts.LEGACY){
                         s.spokenMode=s.partnerSpeak&&!s.practiceRole.isEmpty()?SpokenParts.SPECIFIC:SpokenParts.NONE;
                         if(s.spokenMode==SpokenParts.SPECIFIC)s.spokenExclusions=SpokenParts.set("[]",s.practiceRole,false);
                     }
                     radioOptions(box,SpokenParts.LABELS,s.spokenMode,v->{if(v==SpokenParts.SPECIFIC&&s.spokenMode!=v)s.spokenExclusions="[]";s.spokenMode=v;if(v!=SpokenParts.NONE)s.practiceRole="";s.progress=0;save();render[0].run();});
-                    add(box,text("Choose whether the app reads any named parts during rehearsal. Untagged text remains for you.",13,MUTED),-2);gap(box,12);
+                    add(box,text("Choose whether the app reads any named parts during rehearsal. Untagged text remains for you.",13,MUTED),-2);gap(box,4);
                     if(s.spokenMode==SpokenParts.NONE){
-                        add(box,heading("Which human lines should be shown?",16),36);
+                        sectionHeading(box,"Which human lines should be shown?");
                         ArrayList<String> roles=new ArrayList<>();roles.add("Read every speaker’s lines");roles.addAll(cast);
                         radioOptions(box,roles.toArray(new String[0]),Math.max(0,cast.indexOf(s.practiceRole)+1),v->{s.practiceRole=v==0?"":cast.get(v-1);s.progress=0;save();});
                         add(box,text("Only applies when no lines are read aloud by the app. Show all dialogue, or focus on one speaker.",13,MUTED),-2);
@@ -278,13 +316,14 @@ public class MainActivity extends Activity {
                             LinearLayout line=row();LinearLayout info=col();add(info,heading(name,15),-2);add(info,text(VoicePicker.label(this,voiceChoice(s,name)),12,MUTED),-2);weighted(line,info);line.addView(button("Voice",false,()->choosePartnerVoice(s,name,render[0])));add(box,line,-2);gap(box,6);
                         }
                         add(box,text("Your lines are the unchecked parts. Camera and floating modes show all dialogue without synthetic speech.",13,MUTED),-2);
-                    }break;
+                    }
+                    sectionHeading(box,"Speaker photos (optional)");for(String name:cast)speakerPhotoRow(box,s,name,render[0]);break;
             }
         };
         render[0].run();
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Script settings").setView(panel).setPositiveButton("Done",null).create();
         dialog.setOnDismissListener(x->{photoRefresh=null;if(partnerVoice!=null)partnerVoice.stop();save();after.run();});dialog.show();
-        if(dialog.getWindow()!=null)dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-d(18),d(680)),Math.min(getResources().getDisplayMetrics().heightPixels-d(72),d(680)));
+        if(dialog.getWindow()!=null)dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-d(18),d(880)),Math.min(getResources().getDisplayMetrics().heightPixels-d(56),d(760)));
     }
     Script setupTest;
     boolean testing(){return setupTest!=null&&current==setupTest&&onboarding!=null;}
@@ -296,21 +335,21 @@ public class MainActivity extends Activity {
     }
     void reader(Script s,boolean record){
         if(s.words()==0){toast("Add some spoken script text first.");if(onboarding!=null&&s==setupTest)returnToSetup();else editor(s);return;}stopSession();saveEditor();current=s;cameraMode=record;wasPlaying=false;runLogged=false;runStart=0;base("reader");getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        LinearLayout bar=row();bar.addView(button(testing()?"‹ Setup":"‹ Back",false,()->{if(testing())returnToSetup();else editor(s);}));gap(bar,8);TextView label=heading(s.title+(s.spokenMode>0||s.practiceRole.isEmpty()?"":" · "+s.practiceRole),18);label.setMaxLines(1);label.setEllipsize(TextUtils.TruncateAt.END);weighted(bar,label);bar.addView(button(testing()?"Adjust setup":"Settings",false,()->{if(testing()){returnToSetup();return;}if(recording){toast("Stop recording first");return;}settings(s,()->{if(cameraMode)reader(s,true);else reader(s,false);});}));add(root,bar,-2);readerHeader=bar;gap(root,8);readerHeaderGap=root.getChildAt(root.getChildCount()-1);
-        boolean landscape=getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE; LinearLayout layout=landscape?row():col();root.addView(layout,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout bar=row();bar.addView(button(testing()?"‹ Setup":"‹ Back",false,()->{if(testing())returnToSetup();else editor(s);}));gap(bar,8);TextView label=heading(s.title+(s.spokenMode>0||s.practiceRole.isEmpty()?"":" · "+s.practiceRole),18);label.setMaxLines(1);label.setEllipsize(TextUtils.TruncateAt.END);weighted(bar,label);gap(bar,8);bar.addView(button(testing()?"Adjust setup":"Settings",false,()->{if(testing()){returnToSetup();return;}if(recording){toast("Stop recording first");return;}settings(s,()->{if(cameraMode)reader(s,true);else reader(s,false);});}));add(root,bar,-2);readerHeader=bar;gap(root,8);readerHeaderGap=root.getChildAt(root.getChildCount()-1);
+        boolean landscape=UiLayout.readerSide(windowWidth(),windowHeight()); LinearLayout layout=landscape?row():col();root.addView(layout,new LinearLayout.LayoutParams(-1,0,1));
         FrameLayout stage=new FrameLayout(this);stage.setBackgroundColor(Color.BLACK);layout.addView(stage,landscape?new LinearLayout.LayoutParams(0,-1,1):new LinearLayout.LayoutParams(-1,0,1));
         if(record){SurfaceView surface=new SurfaceView(this);stage.addView(surface,new FrameLayout.LayoutParams(-1,-1));surface.getHolder().addCallback(new SurfaceHolder.Callback(){public void surfaceCreated(SurfaceHolder h){openCamera(h);}public void surfaceChanged(SurfaceHolder h,int f,int w,int ht){}public void surfaceDestroyed(SurfaceHolder h){releaseCamera();}});}
         Script shown=RichText.presentation(s,record);if(record){shown.speechMode=s.speechMode;shown.voice=s.speechMode==1;}prompt=new PromptView(this,shown);prompt.transparent=record;stage.addView(prompt,new FrameLayout.LayoutParams(-1,-1));prompt.changed=this::updateReader;prompt.partnerLine=this::playPartnerLine;
         exitFull=button("Controls",false,this::toggleImmersive);FrameLayout.LayoutParams exitParams=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.END);exitParams.setMargins(0,d(8),d(8),0);stage.addView(exitFull,exitParams);exitFull.setVisibility(View.GONE);
-        readerControls=col();if(landscape){readerControls.setPadding(d(10),0,0,0);layout.addView(readerControls,new LinearLayout.LayoutParams(d(285),-1));readerControls.setGravity(Gravity.CENTER_VERTICAL);}else layout.addView(readerControls,new LinearLayout.LayoutParams(-1,-2));
-        gap(readerControls,6);LinearLayout info=row();stats=text("",12,MUTED);weighted(info,stats);pace=text(s.speechMode==2&&!record?"OFFLINE":s.wpm+" WPM",13,MINT);info.addView(pace);add(readerControls,info,30);
-        seek=new SeekBar(this);seek.setMax(1000);seek.setProgress((int)(s.progress*1000));seek.setContentDescription("Script progress");seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int n,boolean user){if(user&&prompt!=null){prompt.pause();prompt.seek(n/1000f);}}public void onStartTrackingTouch(SeekBar b){movingSeek=true;}public void onStopTrackingTouch(SeekBar b){movingSeek=false;}});add(readerControls,seek,36);
-        LinearLayout controls=row();slower=button("− WPM",false,()->adjust(-10));weighted(controls,slower);gap(controls,6);slowerGap=controls.getChildAt(controls.getChildCount()-1);play=button("▶ Play",true,this::toggle);weighted(controls,play);gap(controls,6);fasterGap=controls.getChildAt(controls.getChildCount()-1);faster=button("+ WPM",false,()->adjust(10));weighted(controls,faster);add(readerControls,controls,-2);gap(readerControls,6);
-        LinearLayout nav=row();weighted(nav,button("Previous ¶",false,()->prompt.cue(-1)));gap(nav,6);weighted(nav,button("Restart",false,()->{prompt.pause();prompt.seek(0);prompt.elapsed=0;runLogged=false;}));gap(nav,6);weighted(nav,button("Next ¶",false,()->prompt.cue(1)));add(readerControls,nav,-2);gap(readerControls,6);
+        readerControls=col();if(landscape){ScrollView controlsScroll=new ScrollView(this);controlsScroll.setFillViewport(true);controlsScroll.setPadding(d(12),0,0,0);controlsScroll.addView(readerControls);readerPanel=controlsScroll;layout.addView(controlsScroll,new LinearLayout.LayoutParams(d(UiLayout.readerPanel(windowWidth())),-1));readerControls.setGravity(Gravity.CENTER_VERTICAL);}else{readerPanel=readerControls;layout.addView(readerControls,new LinearLayout.LayoutParams(-1,-2));}
+        gap(readerControls,8);LinearLayout info=row();stats=text("",12,MUTED);weighted(info,stats);gap(info,8);pace=text(s.speechMode==2?"Voice follow":s.wpm+" WPM",13,MINT);info.addView(pace);add(readerControls,info,-2);
+        speechStatus=text("",12,MINT);speechStatus.setVisibility(View.GONE);add(readerControls,speechStatus,-2);
+        seek=new SeekBar(this);seek.setMax(1000);seek.setProgress((int)(s.progress*1000));seek.setContentDescription("Script progress");seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int n,boolean user){if(user&&prompt!=null){prompt.pause();prompt.seek(n/1000f);}}public void onStartTrackingTouch(SeekBar b){movingSeek=true;}public void onStopTrackingTouch(SeekBar b){movingSeek=false;}});add(readerControls,seek,48);
+        LinearLayout controls=row();slower=button("− WPM",false,()->adjust(-10));weighted(controls,slower);gap(controls,8);slowerGap=controls.getChildAt(controls.getChildCount()-1);play=button("Play",!record,this::toggle);weighted(controls,play);gap(controls,8);fasterGap=controls.getChildAt(controls.getChildCount()-1);faster=button("+ WPM",false,()->adjust(10));weighted(controls,faster);add(readerControls,controls,-2);gap(readerControls,8);
+        LinearLayout nav=row();weighted(nav,button("Previous",false,()->prompt.cue(-1)));gap(nav,8);weighted(nav,button("Restart",false,()->{prompt.pause();prompt.seek(0);prompt.elapsed=0;runLogged=false;}));gap(nav,8);weighted(nav,button("Next",false,()->prompt.cue(1)));add(readerControls,nav,-2);gap(readerControls,8);
         LinearLayout extra=row();
-        if(testing()){weighted(extra,button("End test",true,this::returnToSetup));}else if(record){recordStatus=button("Start recording",true,this::toggleRecord);weighted(extra,recordStatus);}else{weighted(extra,button("Float widget",false,()->{if(prompt!=null)prompt.pause();checkLinked(s,()->floating(s),false);}));gap(extra,6);weighted(extra,button("Record",false,()->openReader(s,true)));}
-        gap(extra,6);weighted(extra,button("Full screen",false,this::toggleImmersive));add(readerControls,extra,-2);
-        if(!record&&!testing()&&!StudioDialogue.parts(s,prompt.tokens).isEmpty()){gap(readerControls,5);add(readerControls,button("Prepare Studio dialogue",false,()->prepareStudio(s)),-2);}
+        if(testing()){weighted(extra,button("End test",true,this::returnToSetup));}else if(record){recordStatus=button("Start recording",true,this::toggleRecord);weighted(extra,recordStatus);}else{TextView tools=quietButton("Tools",()->{});tools.setOnClickListener(v->{boolean studio=!StudioDialogue.parts(s,prompt.tokens).isEmpty();menu(tools,studio?new String[]{"Float widget","Prepare Studio dialogue"}:new String[]{"Float widget"},i->{if(i==0){if(prompt!=null)prompt.pause();checkLinked(s,()->floating(s),false);}else prepareStudio(s);});});weighted(extra,tools);gap(extra,8);weighted(extra,button("Record",false,()->openReader(s,true)));}
+        gap(extra,8);weighted(extra,button("Full screen",false,this::toggleImmersive));add(readerControls,extra,-2);
         if(prompt.tokens.words.isEmpty()){prompt.wordFollow=false;prompt.audible=true;}
         if(record&&s.speechMode==1)prompt.audible=false;
         if(s.speechMode>0&&!record&&!prompt.tokens.words.isEmpty()){if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},33);}else startVoice();}
@@ -342,7 +381,7 @@ public class MainActivity extends Activity {
         immersive=!immersive;
         readerHeader.setVisibility(immersive?View.GONE:View.VISIBLE);
         readerHeaderGap.setVisibility(immersive?View.GONE:View.VISIBLE);
-        readerControls.setVisibility(immersive?View.GONE:View.VISIBLE);
+        readerPanel.setVisibility(immersive?View.GONE:View.VISIBLE);root.requestApplyInsets();if(Build.VERSION.SDK_INT<35){int margin=immersive?0:d(UiLayout.margin(windowWidth()));root.setPadding(margin,immersive?0:d(8),margin,immersive?0:d(12));}
         exitFull.setVisibility(immersive?View.VISIBLE:View.GONE);
         if(Build.VERSION.SDK_INT>=30){WindowInsetsController c=getWindow().getInsetsController();if(c!=null){if(immersive){c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);c.hide(WindowInsets.Type.systemBars());}else c.show(WindowInsets.Type.systemBars());}}
         else getWindow().getDecorView().setSystemUiVisibility(immersive?5894:0);
@@ -350,7 +389,7 @@ public class MainActivity extends Activity {
     void toggle(){if(prompt!=null){prompt.toggle();updateReader();}}
     void adjust(int delta){if(current!=null&&prompt!=null&&!prompt.wordFollow){current.wpm=Script.clamp(current.wpm+delta,40,300);prompt.s.wpm=current.wpm;save();updateReader();toast("Reading pace: "+current.wpm+" WPM");}}
     boolean wasPlaying;
-    void updateReader(){if(prompt==null||current==null||stats==null||play==null||seek==null)return;if(wasPlaying&&!prompt.playing&&partnerVoice!=null)partnerVoice.stop();wasPlaying=prompt.playing;current.progress=prompt.progress();if(!movingSeek)seek.setProgress((int)(current.progress*1000));play.setText(prompt.playing?"Ⅱ Pause":"▶ Play");pace.setText(prompt.wordFollow?"Voice follow":current.wpm+" WPM");if(slower!=null&&faster!=null){int visibility=current.showWpmControls(prompt.wordFollow)?View.VISIBLE:View.GONE;if(slower.getVisibility()!=visibility){slower.setVisibility(visibility);faster.setVisibility(visibility);slowerGap.setVisibility(visibility);fasterGap.setVisibility(visibility);}slower.setText(prompt.wordFollow?"− WPM":"− WPM\n"+Math.max(40,current.wpm-10));faster.setText(prompt.wordFollow?"+ WPM":"+ WPM\n"+Math.min(300,current.wpm+10));slower.setEnabled(!prompt.wordFollow&&current.wpm>40);faster.setEnabled(!prompt.wordFollow&&current.wpm<300);slower.setAlpha(slower.isEnabled()?1f:.4f);faster.setAlpha(faster.isEnabled()?1f:.4f);slower.setContentDescription("Decrease reading pace by 10 words per minute");faster.setContentDescription("Increase reading pace by 10 words per minute");}stats.setText(Math.round(current.progress*100)+"%  •  "+Script.duration(prompt.elapsed/1000)+" elapsed  •  "+Script.duration(Math.round((1-current.progress)*prompt.tokens.words.size()*60.0/current.wpm))+" left"+(offline!=null?"  •  "+speechState:recordedAudio!=null?(recordedAudio.speaking?"  •  Voice":"  •  Listening"):voice!=null?(voice.speaking?"  •  Voice":"  •  Listening"):""));
+    void updateReader(){if(prompt==null||current==null||stats==null||play==null||seek==null)return;if(wasPlaying&&!prompt.playing&&partnerVoice!=null)partnerVoice.stop();wasPlaying=prompt.playing;current.progress=prompt.progress();if(!movingSeek)seek.setProgress((int)(current.progress*1000));play.setText(prompt.playing?"Pause":"Play");pace.setText(prompt.wordFollow?"Voice follow":current.wpm+" WPM");if(slower!=null&&faster!=null){int visibility=current.showWpmControls(prompt.wordFollow)?View.VISIBLE:View.GONE;if(slower.getVisibility()!=visibility){slower.setVisibility(visibility);faster.setVisibility(visibility);slowerGap.setVisibility(visibility);fasterGap.setVisibility(visibility);}slower.setText(prompt.wordFollow?"− WPM":"− WPM\n"+Math.max(40,current.wpm-10));faster.setText(prompt.wordFollow?"+ WPM":"+ WPM\n"+Math.min(300,current.wpm+10));slower.setEnabled(!prompt.wordFollow&&current.wpm>40);faster.setEnabled(!prompt.wordFollow&&current.wpm<300);slower.setAlpha(slower.isEnabled()?1f:.4f);faster.setAlpha(faster.isEnabled()?1f:.4f);slower.setContentDescription("Decrease reading pace by 10 words per minute");faster.setContentDescription("Increase reading pace by 10 words per minute");}stats.setText(Math.round(current.progress*100)+"%  ·  "+Script.duration(prompt.elapsed/1000)+" elapsed"+(!prompt.wordFollow?"  ·  "+Script.duration(Math.round((1-current.progress)*prompt.tokens.words.size()*60.0/current.wpm))+" left":""));String status=offline!=null?speechState:recordedAudio!=null?(recordedAudio.speaking?"Voice detected":"Listening"):voice!=null?(voice.speaking?"Voice detected":"Listening"):"";speechStatus.setText(status);speechStatus.setVisibility(status.isEmpty()?View.GONE:View.VISIBLE);
         syncSpeech();
         if(prompt.finished&&!runLogged){runLogged=true;if(testing()){toast("Test complete. Return to setup to adjust or finish.");}else{current.runs++;current.lastSeconds=prompt.elapsed/1000;save();}}if(prompt.playing&&current.progress<.05f)runLogged=false;}
     void startVoice(){if(prompt==null||cameraMode||current==null||prompt.tokens.words.isEmpty())return;if(current.speechMode==2){startOffline();return;}if(voice!=null)voice.stop();voice=new VoiceGate();if(!voice.start(this)){voice=null;toast("Microphone unavailable; using normal pacing.");return;}handler.removeCallbacks(voicePoll);handler.post(voicePoll);}
@@ -417,7 +456,7 @@ public class MainActivity extends Activity {
     void publishTake(java.io.File file){if(file==null)return;if(Build.VERSION.SDK_INT>=29){io.execute(()->{Uri uri=null;try{ContentValues v=new ContentValues();v.put(android.provider.MediaStore.Video.Media.DISPLAY_NAME,file.getName());v.put(android.provider.MediaStore.Video.Media.MIME_TYPE,"video/mp4");v.put(android.provider.MediaStore.Video.Media.RELATIVE_PATH,"Movies/Teleprompter");v.put(android.provider.MediaStore.Video.Media.IS_PENDING,1);uri=getContentResolver().insert(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,v);if(uri==null)throw new Exception();try(java.io.InputStream in=new java.io.FileInputStream(file);java.io.OutputStream out=getContentResolver().openOutputStream(uri)){if(out==null)throw new Exception();byte[] b=new byte[16384];int n;while((n=in.read(b))!=-1)out.write(b,0,n);}v.clear();v.put(android.provider.MediaStore.Video.Media.IS_PENDING,0);getContentResolver().update(uri,v,null,null);file.delete();runOnUiThread(()->toast("Take saved to Movies/Teleprompter"));}catch(Exception e){if(uri!=null)getContentResolver().delete(uri,null,null);runOnUiThread(()->toast("Take saved in app storage: "+file.getName()));}});}else toast("Take saved in app storage: "+file.getName());}
     void releaseCamera(){if(recording)finishRecording();if(recorder!=null){try{recorder.release();}catch(Exception ignored){}recorder=null;}if(camera!=null){try{camera.stopPreview();camera.release();}catch(Exception ignored){}camera=null;}}
     @Override public boolean dispatchKeyEvent(KeyEvent e){if("reader".equals(screen)&&prompt!=null){int k=e.getKeyCode();if(k==KeyEvent.KEYCODE_SPACE||k==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE||k==KeyEvent.KEYCODE_ENTER||k==KeyEvent.KEYCODE_DPAD_CENTER||k==KeyEvent.KEYCODE_VOLUME_UP||k==KeyEvent.KEYCODE_VOLUME_DOWN||k==KeyEvent.KEYCODE_DPAD_UP||k==KeyEvent.KEYCODE_DPAD_DOWN||k==KeyEvent.KEYCODE_DPAD_LEFT||k==KeyEvent.KEYCODE_DPAD_RIGHT||k==KeyEvent.KEYCODE_PAGE_UP||k==KeyEvent.KEYCODE_PAGE_DOWN){if(e.getAction()==KeyEvent.ACTION_DOWN){if(k==KeyEvent.KEYCODE_VOLUME_UP||k==KeyEvent.KEYCODE_DPAD_RIGHT)adjust(10);else if(k==KeyEvent.KEYCODE_VOLUME_DOWN||k==KeyEvent.KEYCODE_DPAD_LEFT)adjust(-10);else if(k==KeyEvent.KEYCODE_DPAD_UP||k==KeyEvent.KEYCODE_PAGE_UP)prompt.step(-1);else if(k==KeyEvent.KEYCODE_DPAD_DOWN||k==KeyEvent.KEYCODE_PAGE_DOWN)prompt.step(1);else if(e.getRepeatCount()==0)toggle();}return true;}}return super.dispatchKeyEvent(e);}
-    @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);if("reader".equals(screen)&&prompt!=null&&!recording){boolean wasPlaying=prompt.playing;long elapsed=prompt.elapsed;boolean wasFull=immersive;reader(current,cameraMode);prompt.elapsed=elapsed;if(wasFull)toggleImmersive();if(wasPlaying){prompt.playing=true;prompt.countdownEnd=0;prompt.invalidate();}}else if("library".equals(screen))refill();else if("onboarding".equals(screen)&&onboarding!=null){onboarding.captureNames();onboarding.show();}}
+    @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);if("reader".equals(screen)&&prompt!=null&&!recording){boolean wasPlaying=prompt.playing;long elapsed=prompt.elapsed;boolean wasFull=immersive;reader(current,cameraMode);prompt.elapsed=elapsed;if(wasFull)toggleImmersive();if(wasPlaying){prompt.playing=true;prompt.countdownEnd=0;prompt.invalidate();}}else if("library".equals(screen))library();else if("editor".equals(screen)&&current!=null){int pos=Math.max(0,bodyEdit.getSelectionStart());boolean focused=bodyEdit.hasFocus();saveEditor();editor(current);if(focused){bodyEdit.requestFocus();bodyEdit.setSelection(Math.min(pos,bodyEdit.length()));}}else if("onboarding".equals(screen)&&onboarding!=null){onboarding.captureNames();onboarding.show();}}
     @Override protected void onPause(){super.onPause();cancelStudioPreparation();if(onboarding!=null&&"onboarding".equals(screen))onboarding.storeDraft();if(partnerVoice!=null)partnerVoice.stop();stopOffline();saveEditor();if(prompt!=null)prompt.pause();if(voice!=null){voice.stop();voice=null;handler.removeCallbacks(voicePoll);}if(cameraMode)releaseCamera();save();}
     @Override protected void onResume(){super.onResume();if(prompt!=null&&current!=null&&current.speechMode>0&&!cameraMode&&voice==null&&offline==null&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)startVoice();if(cameraMode&&prompt!=null&&camera==null&&cameraHolder!=null&&cameraHolder.getSurface().isValid())openCamera(cameraHolder);}
     @Override public void onBackPressed(){if("onboarding".equals(screen)&&onboarding!=null){onboarding.back();return;}if("reader".equals(screen)){if(testing())returnToSetup();else editor(current);}else if("editor".equals(screen)){library();}else super.onBackPressed();}
