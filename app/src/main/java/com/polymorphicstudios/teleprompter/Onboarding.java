@@ -147,6 +147,8 @@ final class Onboarding {
         slider("Start countdown",0,10,profile.countdown," sec",v->profile.countdown=v);
         Switch mirror=new Switch(a);mirror.setText("Mirror horizontally (reflective glass)");mirror.setTextColor(MainActivity.INK);mirror.setChecked(profile.mirror);mirror.setOnCheckedChangeListener((v,c)->{profile.mirror=c;sample.setScaleX(c?-1:1);});a.add(body,mirror,52);
         Switch center=new Switch(a);center.setText("Centre text");center.setTextColor(MainActivity.INK);center.setChecked(profile.center);center.setOnCheckedChangeListener((v,c)->{profile.center=c;sample.setGravity(c?Gravity.CENTER:Gravity.START);});a.add(body,center,52);
+        Switch hide=new Switch(a);hide.setText("Hide unused reader controls");hide.setTextColor(MainActivity.INK);hide.setChecked(profile.hideUnusedControls);hide.setOnCheckedChangeListener((v,c)->profile.hideUnusedControls=c);a.add(body,hide,52);
+        a.add(body,a.text("Hide WPM buttons when following your spoken words. They return if fixed pacing is needed.",13,MainActivity.MUTED),-2);
         section("Reading theme");RadioGroup themes=new RadioGroup(a);
         for(String label:SetupProfile.THEMES){RadioButton r=new RadioButton(a);r.setId(View.generateViewId());r.setText(label);r.setTextColor(MainActivity.INK);themes.addView(r);}themes.check(themes.getChildAt(profile.color).getId());themes.setOnCheckedChangeListener((g,id)->{profile.color=g.indexOfChild(g.findViewById(id));preview.setBackground(a.shape(profile.color==2?0xfff7f4eb:0xff080a0d,13));sample.setTextColor(profile.color==2?0xff171b20:profile.color==1?0xffffe0a0:MainActivity.INK);});a.add(body,themes,-2);
     }
@@ -157,7 +159,7 @@ final class Onboarding {
         summary("Primary use",profile.multi?"Multiple speakers":"Solo speaker",0);
         if(profile.multi){summary("Cast",profile.names.size()+" speakers",1);summary("Who reads aloud?",profile.spokenMode<0?SetupProfile.PLAYBACK[profile.playback]:SpokenParts.LABELS[profile.spokenMode],2);if(profile.spokenMode==SpokenParts.NONE)summary("Human lines",profile.roleName(),2);else for(int i=0;i<profile.names.size();i++)summary(profile.name(i),SpokenParts.speaks(profile.spokenMode,profile.spokenExclusions,profile.name(i))?VoicePicker.label(a,profile.voices.get(i)):"Read by a person",2);}
         summary("Pacing",SetupProfile.PACE[profile.speechMode]+" · "+profile.wpm+" WPM",3);
-        summary("Display",profile.size+" sp · "+profile.countdown+"s countdown · "+SetupProfile.THEMES[profile.color]+(profile.mirror?" · Mirrored":""),4);
+        summary("Display",profile.size+" sp · "+profile.countdown+"s countdown · "+SetupProfile.THEMES[profile.color]+(profile.mirror?" · Mirrored":"")+(profile.hideUnusedControls?" · Hide unused controls":""),4);
         a.gap(body,12);a.add(body,a.text("Change defaults from New script defaults in the library. To change one script, open it and use Script settings.",13,MainActivity.MUTED),-2);
     }
     void summary(String title,String value,int target){
