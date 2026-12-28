@@ -1,12 +1,12 @@
 # Teleprompter — Polymorphic Studios
 
-Version 1.3.0
+Version 1.3.1
 
 Native Android autocue for phones and tablets (Android 7.0 / API 24 or newer). No account, subscription, analytics or network connection is required for locally stored scripts.
 
 ## Features
 
-- Automatic branded launch screen: “Created by Polymorphic Studios”.
+- Automatic branded launch screen with three sideways-scrolling typographic waveforms, mint introduction progress, adaptive phone/tablet layout and the “Created by Polymorphic Studios” credit. Respects disabled system animations on Android 8+.
 - First-run, skippable setup walkthrough (also opens from **Setup** in the script library). Solo users choose pacing, display and review; multi-speaker users additionally create a named cast of 2–12 people, choose a practice role or all speakers, select/preview each installed offline voice, and assign application spoken parts (None, All, Specific parts). The final step offers an optional short test using the actual reader, with a return to the walkthrough to adjust settings. Both paths set pace, WPM, text size, countdown, mirroring, alignment and theme. Settings are saved locally as defaults for new scripts, with a cast template available from **+ New**. Existing scripts are not modified; the sample on a clean installation is personalised.
 
 - Script library: all/favourites/rehearsed filters, visible speaker names, create, edit, paste, search, pin, duplicate, delete, share and export as TXT. Changes auto-save; settings and reading position are per script.
@@ -32,7 +32,7 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`. The provided sideload APK is d
 
 ## Validation
 
-Twenty-nine JVM tests cover word counts and estimates, settings serialization, range clamping, Unicode decoding, DOCX paragraph extraction, import size limits, cue exclusion, speech matching, speaker/role filtering, onboarding branch selection, cast validation, preference round trips, role/voice mapping, and template creation. The initial APK was compiled and packaged against Android SDK 35 with D8, zipaligned and signature-verified. Physical-device / emulator interaction testing is still required, especially recording, overlay permissions, audio activity and tablet layouts.
+Thirty-two JVM tests cover word counts and estimates, settings serialization, range clamping, Unicode decoding, DOCX paragraph extraction, import size limits, cue exclusion, speech matching, speaker/role filtering, onboarding branch selection, cast validation, preference round trips, role/voice mapping, and template creation. The initial APK was compiled and packaged against Android SDK 35 with D8, zipaligned and signature-verified. Physical-device / emulator interaction testing is still required, especially recording, overlay permissions, audio activity and tablet layouts.
 
 ## Scope
 

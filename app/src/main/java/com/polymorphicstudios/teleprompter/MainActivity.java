@@ -36,9 +36,13 @@ public class MainActivity extends Activity {
         else if(state==null)splash();else afterSplash();
     }
     void splash(){
-        base("splash");root.setGravity(Gravity.CENTER);ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.ic_launcher);root.addView(logo,new LinearLayout.LayoutParams(d(116),d(116)));gap(root,20);
-        TextView title=heading("Teleprompter",36);title.setGravity(Gravity.CENTER);add(root,title,-2);gap(root,8);TextView studio=text("Created by Polymorphic Studios",16,MINT);studio.setGravity(Gravity.CENTER);add(root,studio,-2);
-        handler.postDelayed(()->{if(!isFinishing()&&"splash".equals(screen))afterSplash();},1400);
+        base("splash");root.setBackgroundColor(0xff10131b);root.setPadding(0,0,0,0);
+        SplashView view=new SplashView(this);root.addView(view,new LinearLayout.LayoutParams(-1,-1));
+        if(Build.VERSION.SDK_INT>=35){
+            root.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets b=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());view.setPadding(b.left,b.top,b.right,b.bottom);return i;});root.requestApplyInsets();
+        }
+        long duration=Build.VERSION.SDK_INT>=26&&!android.animation.ValueAnimator.areAnimatorsEnabled()?550:SplashLayout.DURATION_MS;
+        handler.postDelayed(()->{if(!isFinishing()&&"splash".equals(screen))afterSplash();},duration);
     }
     void afterSplash(){if(!getPreferences(0).getBoolean("setupComplete",false))startSetup(true);else{library();deliverLaunchIntent();}}
     void deliverLaunchIntent(){if(!launchIntentHandled){launchIntentHandled=true;handleIntent(getIntent());}}
