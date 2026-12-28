@@ -35,7 +35,7 @@ final class RichText {
         java.util.List<ScriptTokens.Cue> cues=new ScriptTokens(s.text).cues;
         for(SpeakerColors.Range range:s.speakerRanges){
             if(range.start<0||range.end>b.length()||range.start>=range.end)continue;
-            int fg=SpeakerColors.enabled(s.speakerColors,range.name)?SpeakerColors.color(range.speaker,s.color,s.speakerRanges):SpeakerColors.foreground(s.color);
+            int fg=SpeakerColors.enabled(s.speakerColors,range.name)?SpeakerColors.color(s,range.speaker):SpeakerColors.foreground(s.color);
             // Keep the stage cues distinct, but let speaker labels follow the selected theme.
             boolean cuePart=false;for(ScriptTokens.Cue cue:cues)if(range.start>=cue.start&&range.end<=cue.end&&(cue.seconds==-1||cue.seconds==-2)){cuePart=true;break;}
             if(range.name||cuePart||SpeakerColors.enabled(s.speakerColors,false)){
@@ -63,7 +63,7 @@ final class RichText {
     }
     static Script presentation(Script original,boolean fixed){
         try{
-            Script s=Script.from(original.json());Dialogue dialogue=new Dialogue(original.text);
+            Script s=Script.from(original.json());s.colorCast.addAll(original.cast());Dialogue dialogue=new Dialogue(original.text);
             if(!dialogue.turns.isEmpty()){
                 SpannableStringBuilder source=render(original.text,original.styles,false), result=new SpannableStringBuilder();
                 dialogue.render(fixed&&original.spokenMode>0?"":original.practiceRole,original.partnerCues,original.spokenMode==SpokenParts.LEGACY&&original.partnerSpeak&&!fixed,fixed?(original.spokenMode==SpokenParts.LEGACY?SpokenParts.LEGACY:SpokenParts.NONE):original.spokenMode,original.spokenExclusions,new Dialogue.Output(){

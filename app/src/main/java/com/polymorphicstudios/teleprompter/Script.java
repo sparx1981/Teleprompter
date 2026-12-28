@@ -5,6 +5,7 @@ import java.util.UUID;
 
 final class Script {
     String id=UUID.randomUUID().toString(), title="Untitled script", text="", source="", styles="[]", practiceRole="";
+    int rememberedSpokenMode=0; int liveAnchor=-1,rehearsalAnchor=-1,liveAnchorHash=0,rehearsalAnchorHash=0; String rememberedRole="",manualColors="{}",font="sans-serif"; boolean guide=true,remoteKeys=true; int guideWeight=1; final java.util.ArrayList<String> colorCast=new java.util.ArrayList<>();
     String remoteHash="",linkState="Not checked",extraSpeakers="[]",speakerPhotos="{}"; boolean showSpeakerPhotos=true; long checkedAt=0;
     int spokenMode=SpokenParts.LEGACY; String spokenExclusions="[]";
     boolean partnerCues=true,partnerSpeak=false; String partnerVoices="{}";
@@ -18,7 +19,7 @@ final class Script {
     int runs=0; long lastSeconds=0;
     JSONObject json() throws Exception {
         JSONObject o=new JSONObject();
-        o.put("id",id).put("title",title).put("text",text).put("source",source).put("remoteHash",remoteHash).put("linkState",linkState).put("checkedAt",checkedAt).put("extraSpeakers",extraSpeakers).put("speakerPhotos",speakerPhotos).put("showSpeakerPhotos",showSpeakerPhotos).put("styles",styles).put("practiceRole",practiceRole).put("partnerCues",partnerCues).put("partnerSpeak",partnerSpeak).put("spokenMode",spokenMode).put("spokenExclusions",spokenExclusions).put("partnerVoices",partnerVoices).put("speechMode",speechMode).put("modified",modified)
+        o.put("id",id).put("title",title).put("text",text).put("source",source).put("remoteHash",remoteHash).put("linkState",linkState).put("checkedAt",checkedAt).put("extraSpeakers",extraSpeakers).put("speakerPhotos",speakerPhotos).put("showSpeakerPhotos",showSpeakerPhotos).put("styles",styles).put("practiceRole",practiceRole).put("partnerCues",partnerCues).put("partnerSpeak",partnerSpeak).put("spokenMode",spokenMode).put("spokenExclusions",spokenExclusions).put("partnerVoices",partnerVoices).put("speechMode",speechMode).put("rememberedSpokenMode",rememberedSpokenMode).put("liveAnchor",liveAnchor).put("rehearsalAnchor",rehearsalAnchor).put("liveAnchorHash",liveAnchorHash).put("rehearsalAnchorHash",rehearsalAnchorHash).put("rememberedRole",rememberedRole).put("manualColors",manualColors).put("font",font).put("guide",guide).put("guideWeight",guideWeight).put("remoteKeys",remoteKeys).put("modified",modified)
             .put("wpm",wpm).put("size",size).put("width",width).put("spacing",spacing).put("countdown",countdown)
             .put("focus",focus).put("color",color).put("speakerColors",speakerColors).put("mirror",mirror).put("flip",flip).put("loop",loop)
             .put("center",center).put("hideUnusedControls",hideUnusedControls).put("pinned",pinned).put("voice",voice).put("progress",progress).put("liveProgress",liveProgress).put("lastTake",lastTake).put("lastTakeName",lastTakeName).put("runs",runs).put("lastSeconds",lastSeconds);
@@ -27,6 +28,7 @@ final class Script {
     static Script from(JSONObject o) {
         Script s=new Script();
         s.id=o.optString("id",s.id); s.title=o.optString("title",s.title); s.text=o.optString("text"); s.source=o.optString("source");s.remoteHash=o.optString("remoteHash");s.linkState=o.optString("linkState","Not checked");s.checkedAt=o.optLong("checkedAt");s.extraSpeakers=o.optString("extraSpeakers","[]");s.speakerPhotos=o.optString("speakerPhotos","{}");s.showSpeakerPhotos=o.optBoolean("showSpeakerPhotos",true);s.styles=o.optString("styles","[]");s.practiceRole=o.optString("practiceRole","");s.partnerCues=o.optBoolean("partnerCues",true);s.partnerSpeak=o.optBoolean("partnerSpeak");s.spokenMode=clamp(o.optInt("spokenMode",-1),-1,2);s.spokenExclusions=o.optString("spokenExclusions","[]");s.partnerVoices=o.optString("partnerVoices","{}");s.speechMode=clamp(o.optInt("speechMode",o.optBoolean("voice")?1:0),0,2);
+        s.rememberedSpokenMode=clamp(o.optInt("rememberedSpokenMode",s.spokenMode>0?s.spokenMode:0),0,2);s.liveAnchor=o.optInt("liveAnchor",-1);s.rehearsalAnchor=o.optInt("rehearsalAnchor",-1);s.liveAnchorHash=o.optInt("liveAnchorHash",0);s.rehearsalAnchorHash=o.optInt("rehearsalAnchorHash",0);s.rememberedRole=o.optString("rememberedRole",s.practiceRole);s.manualColors=o.optString("manualColors","{}");s.font=o.optString("font","sans-serif");s.guide=o.optBoolean("guide",true);s.guideWeight=clamp(o.optInt("guideWeight",1),1,3);s.remoteKeys=o.optBoolean("remoteKeys",true);
         s.modified=o.optLong("modified",s.modified); s.wpm=clamp(o.optInt("wpm",130),40,300); s.size=clamp(o.optInt("size",38),18,100);
         s.width=clamp(o.optInt("width",85),40,100); s.spacing=clamp(o.optInt("spacing",35),0,100);
         s.countdown=clamp(o.optInt("countdown",3),0,10); s.focus=clamp(o.optInt("focus",40),20,70); s.color=clamp(o.optInt("color",0),0,2);s.speakerColors=clamp(o.optInt("speakerColors",1),0,3);
@@ -72,7 +74,9 @@ final class Script {
     boolean showWpmControls(boolean wordFollow){return !hideUnusedControls||!wordFollow;}
     float position(boolean live){return live?liveProgress:progress;}
     void position(boolean live,float value){if(live)liveProgress=value;else progress=value;}
-    void resetPositions(){progress=0;liveProgress=0;}
+    void resetPositions(){progress=0;liveProgress=0;liveAnchor=rehearsalAnchor=-1;}
+    void anchor(boolean live,int character,int hash){if(live){liveAnchor=character;liveAnchorHash=hash;}else{rehearsalAnchor=character;rehearsalAnchorHash=hash;}}
+    int anchor(boolean live,int hash){return live?(liveAnchorHash==hash?liveAnchor:-1):(rehearsalAnchorHash==hash?rehearsalAnchor:-1);}
     Script liveCopy() throws Exception {Script copy=from(json());copy.practiceRole="";copy.spokenMode=SpokenParts.NONE;copy.partnerSpeak=false;copy.progress=liveProgress;copy.loop=false;return copy;}
     Script revisionBackup() throws Exception {Script copy=from(json());copy.id=UUID.randomUUID().toString();copy.title=title+" (previous version)";copy.source="";copy.remoteHash="";copy.linkState="Not checked";copy.checkedAt=0;copy.pinned=false;copy.lastTake="";copy.lastTakeName="";copy.modified=System.currentTimeMillis();return copy;}
     static int clamp(int n,int min,int max){return Math.max(min,Math.min(max,n));}

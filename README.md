@@ -70,3 +70,16 @@ Physical device execution remains necessary. Verify All (audio-only), Specific (
 - Floating prompt controls have larger touch targets and the window is constrained to screen bounds on move, resize and rotation. Repeat launches use a shorter branded splash.
 
 Validation: 67 JVM tests passed; Android lint reported no issues (errors checked). ARM64 development APK compiled, zipaligned, and signature-verified: 188,794,809 bytes. Both offline model assets and Studio samples remain bundled. Physical Android phone/tablet interaction, speech recognition, camera/audio synchronisation, overlay placement and TalkBack remain to be validated on hardware. The APK is debug-signed, not a Play Store release bundle.
+
+## 1.5.6 — Settings redesign
+
+Script settings are now a full-screen category experience on phones, with persistent category navigation on expanded Android windows. The five sections are Pacing, Appearance, Speakers & rehearsal, Display & hardware, and Advanced. Settings autosave to the current script, while optional reading presets and new-script defaults explicitly exclude script content, progress and speaker assignments.
+
+- Pacing explains the three modes, conditionally reveals fallback speed, supports exact numerical input and provides a time-limited local microphone/recognition test. Existing positions are retained; reader sessions save character anchors for unchanged rendered text.
+- Appearance previews presentation, rehearsal and recording, with real-script representative speaker passages, expanded preview, visual theme swatches, fonts, reading guide options and immediate speaker-photo refresh. Recording uses light text for dark overlays.
+- Rehearsal scenarios separate human dialogue, a single practice role and Studio partners. Advanced None/All/Specific assignments remain available. Previous role and assignment choices are retained. Each speaker card shows dialogue counts, photo, colour, voice and assignment; renaming remaps tags and formatting, and removing assigned dialogue creates a backup.
+- The Studio voice picker offers selectable accent/gender filters and separate per-voice preview. Other device voices are collapsed by default. Rehearsal audio preparation reports actual cached passage counts. Audio preparation, previews and speech recognition remain local.
+- Hardware settings contain mirror/flip preview, rehearsal looping, conditional controls, and optional remote-key handling and testing. Reset to defaults, Save as defaults and built-in/custom reading presets are available under Advanced.
+- The 200 MB ARM64 APK target remains unchanged, with the same bundled speech and Studio assets. Voice-follow uses the existing English offline model. No cloud API, billing or payment flow has been introduced.
+
+Native physical-device testing is still required: compact and expanded Android windows, large fonts, TalkBack, microphone permission and recognition, recording contrast, photo previews and remote buttons.

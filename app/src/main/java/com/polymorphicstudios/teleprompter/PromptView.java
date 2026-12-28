@@ -13,24 +13,25 @@ final class PromptView extends View {
     final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
     StaticLayout layout;
     float offset=0, max=1, startY, startOffset, initial, targetOffset;
-    int count=0, wordIndex=0, cueIndex=0, revision=0;
+    int pendingAnchor=-1; int count=0, wordIndex=0, cueIndex=0, revision=0;
     long last=0, countdownEnd=0, elapsed=0, cueUntil=0;
-    boolean playing=false, dragged=false, audible=true, finished=false, transparent=false, wordFollow=false, ready=true;
+    boolean readOnly=false; boolean playing=false, dragged=false, audible=true, finished=false, transparent=false, wordFollow=false, ready=true;
     String activeCue="";
     final java.util.Map<String,Bitmap> speakerPhotos=new java.util.HashMap<>();
     Runnable changed; java.util.function.Consumer<String> partnerLine;
     PromptView(Context c,Script script){super(c);s=script;tokens=new ScriptTokens(s.text);initial=s.progress;wordFollow=s.speechMode==2;if(s.showSpeakerPhotos)for(SpeakerColors.Range range:s.speakerRanges)if(!speakerPhotos.containsKey(range.speaker)){Bitmap image=SpeakerPhotos.read(c,s,range.speaker);speakerPhotos.put(range.speaker,image);}setFocusable(true);setClickable(true);setContentDescription("Teleprompter. Tap to play or pause, drag to scroll.");}
+    void previewOnly(){readOnly=true;setClickable(false);setFocusable(true);setEnabled(false);setContentDescription("Reading preview");}
     float dp(float n){return n*getResources().getDisplayMetrics().density;}
     float sp(float n){return n*getResources().getDisplayMetrics().scaledDensity;}
         @Override public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info){
-        super.onInitializeAccessibilityNodeInfo(info);info.setClassName(android.widget.Button.class.getName());info.setClickable(true);
+        super.onInitializeAccessibilityNodeInfo(info);if(readOnly){info.setClassName(android.widget.TextView.class.getName());info.setClickable(false);info.setText(s.text.substring(0,Math.min(s.text.length(),500)));info.setContentDescription("Reading preview");return;}info.setClassName(android.widget.Button.class.getName());info.setClickable(true);
         int start=layout==null?0:charAt(offset);int end=Math.min(s.text.length(),start+500);
         info.setText(s.text.substring(Math.min(start,end),end));info.setContentDescription(playing?"Pause teleprompter":"Play teleprompter");
         info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
         info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
     }
     @Override public boolean performAccessibilityAction(int action,android.os.Bundle args){
-        if(action==android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD){pause();step(1);return true;}
+        if(readOnly)return false;if(action==android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD){pause();step(1);return true;}
         if(action==android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD){pause();step(-1);return true;}
         return super.performAccessibilityAction(action,args);
     }
@@ -39,7 +40,7 @@ final class PromptView extends View {
     void rebuild(){
         float fraction=layout==null?initial:progress();
         int w=Math.max(1,Math.round(getWidth()*s.width/100f-dp(30)));
-        textPaint.setColor(fg());textPaint.setTextSize(sp(s.size));textPaint.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
+        textPaint.setColor(fg());textPaint.setTextSize(sp(s.size));textPaint.setTypeface(Typeface.create(s.font,Typeface.NORMAL));
         CharSequence rich=RichText.renderPrompt(s);
         layout=StaticLayout.Builder.obtain(rich,0,rich.length(),textPaint,w)
             .setAlignment(s.center?Layout.Alignment.ALIGN_CENTER:Layout.Alignment.ALIGN_NORMAL)
@@ -47,7 +48,9 @@ final class PromptView extends View {
         max=Math.max(1,layout.getHeight());
         setPosition(fraction);invalidate();
     }
-    @Override protected void onSizeChanged(int w,int h,int ow,int oh){rebuild();}
+    @Override protected void onSizeChanged(int w,int h,int ow,int oh){rebuild();if(pendingAnchor>=0){int position=pendingAnchor;pendingAnchor=-1;seekChar(position);}}
+    void restoreChar(int position){if(position<0)return;if(layout==null)pendingAnchor=position;else seekChar(position);}
+    int readingCharacter(){return wordFollow?wordChar(wordIndex):charAt(offset);}
     float progress(){if(layout==null)return initial;return wordFollow&&!tokens.words.isEmpty()?wordIndex/(float)tokens.words.size():Math.max(0,Math.min(1,offset/max));}
     float positionForChar(int character){
         if(layout==null)return 0;
@@ -154,9 +157,9 @@ final class PromptView extends View {
             ScriptTokens.Word word=tokens.words.get(wordIndex);Path selection=new Path();layout.getSelectionPath(word.start,word.end,selection);p.setColor(0x6683e8ca);c.drawPath(selection,p);
         }
         layout.draw(c);c.restore();
-        p.setColor(s.color==2?0xff126b54:0xff83e8ca);float lineY=s.flip?getHeight()-focus:focus;
+        if(s.guide){p.setColor(s.color==2?0xff126b54:0xff83e8ca);float lineY=s.flip?getHeight()-focus:focus;
         Path marker=new Path();marker.moveTo(dp(3),lineY+dp(8));marker.lineTo(dp(13),lineY+dp(14));marker.lineTo(dp(3),lineY+dp(20));marker.close();c.drawPath(marker,p);
-        p.setStrokeWidth(dp(1));p.setColor(s.color==2?0xff126b54:0xcc83dfcf);p.setPathEffect(new DashPathEffect(new float[]{dp(5),dp(5)},0));c.drawLine(0,lineY-dp(2),getWidth(),lineY-dp(2),p);p.setPathEffect(null);p.setColor(s.color==2?0xff126b54:0xff83dfcf);c.drawLine(dp(4),lineY-dp(10),dp(4),lineY+dp(10),p);c.drawLine(getWidth()-dp(4),lineY-dp(10),getWidth()-dp(4),lineY+dp(10),p);
+        p.setStrokeWidth(dp(s.guideWeight));p.setColor(s.color==2?0xff126b54:0xcc83dfcf);p.setPathEffect(new DashPathEffect(new float[]{dp(5),dp(5)},0));c.drawLine(0,lineY-dp(2),getWidth(),lineY-dp(2),p);p.setPathEffect(null);p.setColor(s.color==2?0xff126b54:0xff83dfcf);c.drawLine(dp(4),lineY-dp(10),dp(4),lineY+dp(10),p);c.drawLine(getWidth()-dp(4),lineY-dp(10),getWidth()-dp(4),lineY+dp(10),p);}
         if(cueUntil==Long.MAX_VALUE||(!activeCue.isEmpty()&&cueUntil==0)){p.setColor(0xe0101319);c.drawRect(0,0,getWidth(),dp(38),p);p.setColor(0xff83e8ca);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(sp(13));c.drawText(cueUntil==Long.MAX_VALUE?"PARTNER SPEAKING":"PAUSED · TAP TO CONTINUE",getWidth()/2f,dp(24),p);}
         else if(count>0||!activeCue.isEmpty()){
             p.setColor(0xbb000000);c.drawRect(0,0,getWidth(),getHeight(),p);p.setColor(0xff83e8ca);p.setTextAlign(Paint.Align.CENTER);
@@ -173,7 +176,7 @@ final class PromptView extends View {
                 c.save();c.scale(s.mirror?-1:1,s.flip?-1:1,getWidth()/2f,getHeight()/2f);
                 RectF rect=new RectF(x,y,x+size,y+size);Path clip=new Path();clip.addOval(rect,Path.Direction.CW);
                 c.save();c.clipPath(clip);p.setColor(Color.WHITE);p.setFilterBitmap(true);c.drawBitmap(image,null,rect,p);c.restore();
-                p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(SpeakerColors.color(speaker,s.color,s.speakerRanges));c.drawOval(rect,p);p.setStyle(Paint.Style.FILL);c.restore();
+                p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(SpeakerColors.color(s,speaker));c.drawOval(rect,p);p.setStyle(Paint.Style.FILL);c.restore();
             }
         }
         if(playing)postInvalidateOnAnimation();
@@ -188,5 +191,5 @@ final class PromptView extends View {
             default:return true;
         }
     }
-    @Override public boolean performClick(){super.performClick();if(isEnabled())toggle();return true;}
+    @Override public boolean performClick(){super.performClick();if(isEnabled()&&!readOnly)toggle();return true;}
 }

@@ -9,7 +9,7 @@ final class SetupProfile {
     static final String[] PACE={"Fixed speed","Pause during silence","Follow spoken words"};
     static final String[] PLAYBACK={"Show other speakers as cues","Read other speakers aloud","My lines only"};
     static final String[] THEMES={"White on black","Amber on black","Black on cream"};
-    boolean multi=false, mirror=false, center=false, hideUnusedControls=true;
+    String extraSettings="{}"; boolean multi=false, mirror=false, center=false, hideUnusedControls=true;
     int spokenMode=SpokenParts.LEGACY; String spokenExclusions="[]";
     int role=0, playback=0, speechMode=0, wpm=130, size=38, countdown=3, color=0;
     final ArrayList<String> names=new ArrayList<>();
@@ -38,7 +38,7 @@ final class SetupProfile {
         JSONObject o=new JSONObject();JSONArray array=new JSONArray();
         for(int i=0;i<names.size();i++)array.put(new JSONObject().put("name",names.get(i)).put("voice",voices.get(i)));
         return o.put("multi",multi).put("cast",array).put("role",role).put("playback",playback).put("spokenMode",spokenMode).put("spokenExclusions",spokenExclusions)
-            .put("speechMode",speechMode).put("wpm",wpm).put("size",size).put("countdown",countdown).put("mirror",mirror).put("center",center).put("hideUnusedControls",hideUnusedControls).put("color",color);
+            .put("speechMode",speechMode).put("wpm",wpm).put("size",size).put("countdown",countdown).put("mirror",mirror).put("center",center).put("hideUnusedControls",hideUnusedControls).put("color",color).put("extraSettings",extraSettings);
     }
     static SetupProfile from(String json){
         SetupProfile p=new SetupProfile();
@@ -48,7 +48,7 @@ final class SetupProfile {
             p.spokenMode=Script.clamp(o.optInt("spokenMode",-1),-1,2);p.spokenExclusions=o.optString("spokenExclusions","[]");
             p.role=Script.clamp(o.optInt("role",0),-1,p.names.size()-1);p.playback=Script.clamp(o.optInt("playback",0),0,2);p.speechMode=Script.clamp(o.optInt("speechMode"),0,2);
             p.wpm=Script.clamp(o.optInt("wpm",130),40,300);p.size=Script.clamp(o.optInt("size",38),18,100);p.countdown=Script.clamp(o.optInt("countdown",3),0,10);
-            p.mirror=o.optBoolean("mirror");p.center=o.optBoolean("center");p.hideUnusedControls=o.optBoolean("hideUnusedControls",true);p.color=Script.clamp(o.optInt("color"),0,2);
+            p.extraSettings=o.optString("extraSettings","{}");p.mirror=o.optBoolean("mirror");p.center=o.optBoolean("center");p.hideUnusedControls=o.optBoolean("hideUnusedControls",true);p.color=Script.clamp(o.optInt("color"),0,2);
         }catch(Exception ignored){}
         return p;
     }
@@ -65,7 +65,7 @@ final class SetupProfile {
     void apply(Script s){
         s.speechMode=speechMode;s.voice=speechMode==1;s.wpm=wpm;s.size=size;s.countdown=countdown;s.mirror=mirror;s.center=center;s.color=color;s.hideUnusedControls=hideUnusedControls;
         s.spokenMode=multi?spokenMode:SpokenParts.NONE;s.spokenExclusions=spokenExclusions;
-        s.partnerCues=!multi||playback!=2;s.partnerSpeak=multi&&playback==1;s.practiceRole="";s.partnerVoices="{}";
+        SettingsConfig.applyExtras(s,extraSettings);s.partnerCues=!multi||playback!=2;s.partnerSpeak=multi&&playback==1;s.practiceRole="";s.partnerVoices="{}";
         if(!multi)return;
         Dialogue d=new Dialogue(s.text);
         JSONObject mapped=new JSONObject();

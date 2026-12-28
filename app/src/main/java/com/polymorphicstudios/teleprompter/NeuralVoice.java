@@ -107,6 +107,7 @@ final class NeuralVoice {
                 }
         return wav;
     }
+    int cachedCount(List<String[]> parts){int n=0;for(String[] p:parts){File wav=new File(cache,LinkedRevision.hash("2.0.4:"+p[1]+":"+p[0])+".wav");if(wav.isFile()&&wav.length()>44)n++;}return n;}
     void prepare(List<String[]> parts,Consumer<String> progress,Consumer<String> finished){
         stop();long g=generation;
         executor.execute(()->{

@@ -14,5 +14,8 @@ final class SpeakerColors {
         return (theme==2?LIGHT:DARK)[index];
     }
     static int color(String name,int theme,List<Range> ranges){LinkedHashSet<String> names=new LinkedHashSet<>();for(Range r:ranges)names.add(r.speaker.toLowerCase(Locale.ROOT));int index=new ArrayList<>(names).indexOf(name.toLowerCase(Locale.ROOT));return index<0?color(name,theme):(theme==2?LIGHT:DARK)[index%DARK.length];}
+    static int index(Script s,String name){try{int i=new org.json.JSONObject(s.manualColors).optInt(name.toLowerCase(Locale.ROOT),-1);if(i>=0&&i<DARK.length)return i;}catch(Exception ignored){}List<String> cast=s.colorCast.isEmpty()?s.cast():s.colorCast;for(int i=0;i<cast.size();i++)if(name.equalsIgnoreCase(cast.get(i)))return i%DARK.length;return Math.floorMod(name.toLowerCase(Locale.ROOT).hashCode(),DARK.length);}
+    static int color(Script s,String name){return (s.color==2?LIGHT:DARK)[index(s,name)];}
+    static void set(Script s,String name,int index){try{org.json.JSONObject o=new org.json.JSONObject(s.manualColors);String key=name.toLowerCase(Locale.ROOT);if(index<0)o.remove(key);else o.put(key,index);s.manualColors=o.toString();}catch(Exception ignored){}}
     static int foreground(int theme){return theme==1?0xffffe0a0:theme==2?0xff171b20:0xfff4f7fa;}
 }

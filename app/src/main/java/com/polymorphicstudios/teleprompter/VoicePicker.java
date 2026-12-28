@@ -32,51 +32,32 @@ final class VoicePicker {
         return new ArrayList<>(result);
     }
     static void choose(MainActivity a,String name,String current,Consumer<String> selected){
-        PartnerVoice engine=a.partner();boolean[] opened={false};Runnable open=()->{
-            if(opened[0])return;opened[0]=true;
-            if(a.isFinishing())return;List<Voice> voices=engine.voices();
-            LinkedHashMap<String,String> deviceLabels=new LinkedHashMap<>();
-            Map<String,Integer> counts=new HashMap<>();
-            for(Voice v:voices){
-                String accent=accent(v);int n=counts.getOrDefault(accent,0)+1;counts.put(accent,n);
-                String gender=a.getPreferences(0).getString("voiceGender:"+v.getName(),"Unlabelled");
-                String display=accent+" · "+gender+" · Voice "+n;
-                a.getPreferences(0).edit().putString("voiceLabel:"+v.getName(),display).apply();
-                deviceLabels.put(v.getName(),"Device · "+display+"\n"+(v.getQuality()>=Voice.QUALITY_HIGH?"High quality":"Standard quality")+" · Offline");
+        PartnerVoice engine=a.partner();String[] chosen={current};int[] filter={0};boolean[] device={false};String[] playing={""};
+        LinearLayout panel=a.col();panel.setPadding(a.d(14),a.d(8),a.d(14),a.d(8));
+        a.add(panel,a.text("Studio HQ · included and offline",13,MainActivity.MINT),-2);
+        LinearLayout filters=a.row();String[] labels={"All","Female","Male","British","American"};
+        HorizontalScrollView filterScroll=new HorizontalScrollView(a);filterScroll.setHorizontalScrollBarEnabled(false);filterScroll.addView(filters);a.add(panel,filterScroll,-2);
+        ScrollView scroll=new ScrollView(a);LinearLayout list=a.col();scroll.addView(list);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));TextView status=a.text("Select or preview a voice.",13,MainActivity.MUTED);status.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);a.add(panel,status,-2);
+        TextView selection=a.heading("Selected: "+label(a,current),14);a.add(panel,selection,-2);
+        AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Voice for "+name).setView(panel).setNegativeButton("Cancel",null).setPositiveButton("Use voice",(d,w)->selected.accept(chosen[0])).create();
+        Runnable[] render={null};render[0]=()->{
+            filters.removeAllViews();for(int i=0;i<labels.length;i++){int n=i;if(i>0)a.gap(filters,5);TextView f=a.action(labels[i],filter[0]==i,filter[0]!=i,()->{filter[0]=n;render[0].run();});f.setSelected(filter[0]==i);filters.addView(f);}
+            list.removeAllViews();
+            ArrayList<String> keys=new ArrayList<>(),titles=new ArrayList<>(),details=new ArrayList<>();for(int i=0;i<NeuralVoice.IDS.length;i++){String display=NeuralVoice.NAMES[i];if(filter[0]>0&&!display.contains(" · "+labels[filter[0]]))continue;String[] parts=display.split(" · ",2);keys.add(NeuralVoice.PREFIX+NeuralVoice.IDS[i]);titles.add(parts[0]);details.add(parts.length>1?parts[1]:"Studio HQ");}
+            if(filter[0]==0){keys.add("auto");titles.add("Automatic");details.add("Studio voice selected for this speaker");}
+            for(int i=0;i<keys.size();i++)voiceRow(a,list,engine,name,keys.get(i),titles.get(i),details.get(i),chosen,playing,selection,status,render[0]);
+            a.add(list,a.quietButton(device[0]?"Hide installed device voices":"Other installed device voices",()->{device[0]=!device[0];render[0].run();}),-2);
+            if(device[0]){List<Voice> voices=engine.voices();if(voices.isEmpty())a.add(list,a.text("No installed English offline device voices found yet.",13,MainActivity.MUTED),-2);
+                Map<String,Integer> counts=new HashMap<>();for(Voice v:voices){String acc=accent(v);int n=counts.getOrDefault(acc,0)+1;counts.put(acc,n);String gender=a.getPreferences(0).getString("voiceGender:"+v.getName(),"Gender not provided");String title=acc+" · Voice "+n;a.getPreferences(0).edit().putString("voiceLabel:"+v.getName(),title+" · "+gender).apply();voiceRow(a,list,engine,name,v.getName(),title,gender+" · Offline",chosen,playing,selection,status,render[0]);}
+                voiceRow(a,list,engine,name,"lower","Lower pitch","Device voice · not a gender",chosen,playing,selection,status,render[0]);voiceRow(a,list,engine,name,"higher","Higher pitch","Device voice · not a gender",chosen,playing,selection,status,render[0]);
+                if(!NeuralVoice.isNeural(chosen[0])&&!Arrays.asList("auto","lower","higher").contains(chosen[0])){a.add(list,a.quietButton("Label selected device voice",()->{String key=chosen[0];String[] genders={"Unlabelled","Female","Male","Other / neutral"};new AlertDialog.Builder(a).setTitle("Confirm label by listening").setItems(genders,(d,w)->{a.getPreferences(0).edit().putString("voiceGender:"+key,genders[w]).putString("voiceLabel:"+key,"Device voice · "+genders[w]).apply();selection.setText("Selected: "+label(a,key));render[0].run();}).show();}),-2);}
             }
-            ArrayList<String> keys=orderedKeys(deviceLabels.keySet(),engine.neural.available(),current),labels=new ArrayList<>();
-            for(String key:keys){
-                if(NeuralVoice.isNeural(key))labels.add(NeuralVoice.label(key));
-                else if(key.equals("auto"))labels.add("Automatic · Studio HQ preferred");
-                else if(key.equals("lower"))labels.add("Device voice · lower pitch");
-                else if(key.equals("higher"))labels.add("Device voice · higher pitch");
-                else labels.add(deviceLabels.getOrDefault(key,"Previously selected · device voice unavailable"));
-            }
-            int[] index={keys.contains(current)?keys.indexOf(current):keys.indexOf("auto")};
-            LinearLayout box=a.col();box.setPadding(a.d(18),a.d(10),a.d(18),a.d(10));
-            a.add(box,a.text("Studio HQ voices are recommended and work offline. Device voices are also available if installed.",13,MainActivity.MUTED),-2);
-            ScrollView scroll=new ScrollView(a);RadioGroup picker=new RadioGroup(a);for(int i=0;i<labels.size();i++){if(i==0||keys.get(i).equals("auto")){TextView group=a.heading(i==0&&NeuralVoice.isNeural(keys.get(i))?"Studio HQ":"Other offline voices",15);picker.addView(group);}RadioButton item=new RadioButton(a);item.setId(1000+i);item.setText(labels.get(i));item.setTextColor(MainActivity.INK);item.setMinHeight(a.d(48));picker.addView(item);}picker.check(1000+index[0]);scroll.addView(picker);a.add(box,scroll,Math.min(320,Math.max(112,a.windowHeight()/3)));
-            Spinner gender=new Spinner(a);String[] genders={"Unlabelled","Female","Male","Other / neutral"};gender.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,genders));TextView genderLabel=a.text("Device voice label (confirm by listening)",13,MainActivity.MUTED);a.add(box,genderLabel,-2);a.add(box,gender,48);
-
-            TextView previewStatus=a.text("Ready to preview",13,MainActivity.MUTED);
-            TextView[] previewButton={null};boolean[] playing={false};
-            Runnable reset=()->{playing[0]=false;previewButton[0].setText("▶ Preview voice");previewStatus.setText("Ready to preview");};
-            previewButton[0]=a.button("▶ Preview voice",false,()->{
-                if(playing[0]){engine.stop();reset.run();return;}
-                playing[0]=true;previewButton[0].setText("■ Stop preview");previewStatus.setText("Playing sample · check media volume");
-                engine.preview(keys.get(index[0]),name,reset,message->{reset.run();previewStatus.setText(message);});
-            });a.add(box,previewButton[0],-2);a.add(box,previewStatus,-2);
-            Runnable updateGender=()->{String key=keys.get(index[0]);boolean real=deviceLabels.containsKey(key);gender.setVisibility(real?android.view.View.VISIBLE:android.view.View.GONE);genderLabel.setVisibility(real?android.view.View.VISIBLE:android.view.View.GONE);gender.setSelection(Math.max(0,Arrays.asList(genders).indexOf(a.getPreferences(0).getString("voiceGender:"+key,"Unlabelled"))));};
-            picker.setOnCheckedChangeListener((group,id)->{int pos=id-1000;if(pos<0||pos>=keys.size())return;if(index[0]!=pos){engine.stop();reset.run();}index[0]=pos;updateGender.run();});updateGender.run();
-            AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Voice for "+name).setView(box).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
-                String key=keys.get(index[0]);if(deviceLabels.containsKey(key)){
-                    String old=a.getPreferences(0).getString("voiceLabel:"+key,"");
-                    String g=genders[gender.getSelectedItemPosition()];
-                    String l=old.replaceFirst(" · (Unlabelled|Female|Male|Other / neutral) · "," · "+g+" · ");
-                    a.getPreferences(0).edit().putString("voiceGender:"+key,g).putString("voiceLabel:"+key,l).apply();
-                }selected.accept(key);
-            }).create();
-            dialog.setOnDismissListener(d->engine.stop());dialog.show();
-        };engine.whenReady(open);new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(open,800);
+        };
+        render[0].run();dialog.setOnDismissListener(d->engine.stop());dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(Math.min(a.getResources().getDisplayMetrics().widthPixels-a.d(16),a.d(660)),a.d(Math.min(a.windowHeight()-36,720)));engine.whenReady(()->{if(dialog.isShowing()&&device[0])render[0].run();});
+    }
+    static void voiceRow(MainActivity a,LinearLayout list,PartnerVoice engine,String speaker,String key,String title,String detail,String[] chosen,String[] playing,TextView selection,TextView status,Runnable render){
+        LinearLayout r=a.row();r.setPadding(a.d(8),a.d(6),a.d(8),a.d(6));r.setBackground(a.controlBackground(false,false));
+        RadioButton option=new RadioButton(a);option.setText(title+"\n"+detail);option.setTextColor(MainActivity.INK);option.setMinHeight(a.d(52));option.setChecked(key.equals(chosen[0]));option.setOnClickListener(v->{chosen[0]=key;selection.setText("Selected: "+(NeuralVoice.isNeural(key)?NeuralVoice.label(key):title));render.run();});a.weighted(r,option);a.gap(r,6);
+        TextView preview=a.button(key.equals(playing[0])?"Stop":"Preview",false,()->{if(key.equals(playing[0])){engine.stop();playing[0]="";status.setText("Preview stopped");render.run();return;}playing[0]=key;status.setText("Playing "+title+" sample…");render.run();engine.preview(key,speaker,()->{if(key.equals(playing[0])){playing[0]="";status.setText("Preview complete");render.run();}},message->{if(key.equals(playing[0])){playing[0]="";status.setText(message);render.run();}});});preview.setContentDescription("Preview "+title);r.addView(preview);a.add(list,r,-2);a.gap(list,6);
     }
 }

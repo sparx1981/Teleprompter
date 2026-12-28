@@ -8,8 +8,8 @@ final class Dialogue {
     private static final Pattern EXPLICIT=Pattern.compile("(?im)^\\s*\\[SPEAKER:\\s*([^\\]\\r\\n]{1,40})\\][ \\t]*");
     private static final Pattern SIMPLE=Pattern.compile("(?m)^([\\p{L}][\\p{L} .'-]{0,39}):[ \\t]*");
     static final class Turn {
-        final String name;final int start,end;
-        Turn(String name,int start,int end){this.name=name;this.start=start;this.end=end;}
+        final String name;final int start,end,headerStart;
+        Turn(String name,int start,int end,int headerStart){this.name=name;this.start=start;this.end=end;this.headerStart=headerStart;}
     }
     final String source;final int preambleEnd;final ArrayList<Turn> turns=new ArrayList<>();final List<String> speakers=new ArrayList<>();
     Dialogue(String source){
@@ -30,7 +30,7 @@ final class Dialogue {
             int end=i+1<names.size()?starts.get(i+1):source.length();int start=ends.get(i);
             while(start<end&&Character.isWhitespace(source.charAt(start)))start++;
             while(end>start&&Character.isWhitespace(source.charAt(end-1)))end--;
-            turns.add(new Turn(n,start,end));
+            turns.add(new Turn(n,start,end,starts.get(i)));
         }
     }
     interface Output {void source(int start,int end);void text(String text);default void speaker(String name){} }
