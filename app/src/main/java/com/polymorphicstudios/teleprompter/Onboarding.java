@@ -53,7 +53,7 @@ final class Onboarding {
     }
     void refreshAtCurrentScroll(){int y=scrolling==null?0:scrolling.getScrollY();show();if(scrolling!=null)scrolling.post(()->scrolling.scrollTo(0,y));}
     void show(){
-        if(rendering)return;rendering=true;
+        if(rendering)return;rendering=true;if(step!=5)testResult="";
         if(a.partnerVoice!=null)a.partnerVoice.stop();
         a.base("onboarding");nameFields.clear();a.root.setGravity(Gravity.CENTER_HORIZONTAL);
         LinearLayout frame=a.col();frame.setPadding(a.d(2),a.d(8),a.d(2),a.d(4));
@@ -154,7 +154,7 @@ final class Onboarding {
     }
     void review(){
         heading("Try your settings","Try your pace, reading guide, microphone and voices on a temporary test script. You can return to adjust these defaults or skip the test.");
-        if(!testResult.isEmpty()){a.add(body,a.text(testResult,14,MainActivity.MINT),-2);a.gap(body,8);}a.add(body,a.button(testResult.isEmpty()?"Start quick test":"Try again",false,a::testSetup),-2);a.gap(body,16);
+        a.add(body,a.text(testResult.isEmpty()?"Reader, microphone and partner audio: not tested. You can skip and check them later.":testResult,14,MainActivity.MUTED),-2);a.gap(body,8);a.add(body,a.button(testResult.isEmpty()?"Start quick test":"Try again",false,a::testSetup),-2);a.gap(body,16);
         a.add(body,a.text("These defaults apply to new and imported scripts. Each script can be customised independently. Existing scripts, their text and progress stay unchanged.",13,MainActivity.MUTED),-2);a.gap(body,10);
         summary("Primary use",profile.multi?"Multiple speakers":"Solo speaker",0);
         if(profile.multi){summary("Cast",profile.names.size()+" speakers",1);summary("Who reads aloud?",profile.spokenMode<0?SetupProfile.PLAYBACK[profile.playback]:SpokenParts.LABELS[profile.spokenMode],2);if(profile.spokenMode==SpokenParts.NONE)summary("Human lines",profile.roleName(),2);else for(int i=0;i<profile.names.size();i++)summary(profile.name(i),SpokenParts.speaks(profile.spokenMode,profile.spokenExclusions,profile.name(i))?VoicePicker.label(a,profile.voices.get(i)):"Read by a person",2);}

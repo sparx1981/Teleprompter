@@ -53,9 +53,9 @@ final class VoicePicker {
         Chooser(MainActivity a,String speaker,String current,Consumer<String> selected){this.a=a;this.speaker=speaker;this.selected=selected;engine=a.partner();chosen=current;studio=studioChoice(current);}
         void show(){
             panel=a.col();panel.setPadding(a.d(14),a.d(8),a.d(14),a.d(8));
-            tabs=a.row();a.add(panel,tabs,-2);a.gap(panel,8);
+            tabs=a.compactActions()?a.col():a.row();a.add(panel,tabs,-2);a.gap(panel,8);
             summary=a.text("",13,MainActivity.MUTED);a.add(panel,summary,-2);a.gap(panel,8);
-            filters=a.row();genderButton=a.button(gender,false,()->chooseFilter(true));accentButton=a.button(accent,false,()->chooseFilter(false));a.weighted(filters,genderButton);a.gap(filters,8);a.weighted(filters,accentButton);a.add(panel,filters,-2);a.gap(panel,8);
+            filters=a.compactActions()?a.col():a.row();genderButton=a.button(gender,false,()->chooseFilter(true));accentButton=a.button(accent,false,()->chooseFilter(false));if(a.compactActions()){a.add(filters,genderButton,-2);a.gap(filters,8);a.add(filters,accentButton,-2);}else{a.weighted(filters,genderButton);a.gap(filters,8);a.weighted(filters,accentButton);}a.add(panel,filters,-2);a.gap(panel,8);
             scroll=new ScrollView(a);list=a.col();scroll.addView(list);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
             selection=a.heading("Selected: "+label(a,chosen),14);a.add(panel,selection,-2);a.gap(panel,4);
             dialog=new AlertDialog.Builder(a).setTitle("Voice for "+speaker).setView(panel).setNegativeButton("Cancel",null).setPositiveButton("Use voice",null).create();
@@ -83,7 +83,7 @@ final class VoicePicker {
         }
         void render(boolean resetScroll){
             int y=resetScroll?0:scroll.getScrollY();tabs.removeAllViews();
-            TextView studioTab=a.action("Studio voices",studio,false,()->tab(true)),deviceTab=a.action("Device voices",!studio,false,()->tab(false));studioTab.setSelected(studio);deviceTab.setSelected(!studio);studioTab.setContentDescription("Studio voices"+(studio?", selected":""));deviceTab.setContentDescription("Device voices"+(!studio?", selected":""));a.weighted(tabs,studioTab);a.gap(tabs,8);a.weighted(tabs,deviceTab);
+            TextView studioTab=a.action("Studio voices",studio,false,()->tab(true)),deviceTab=a.action("Device voices",!studio,false,()->tab(false));studioTab.setSelected(studio);deviceTab.setSelected(!studio);studioTab.setContentDescription("Studio voices"+(studio?", selected":""));deviceTab.setContentDescription("Device voices"+(!studio?", selected":""));if(a.compactActions()){a.add(tabs,studioTab,-2);a.gap(tabs,8);a.add(tabs,deviceTab,-2);}else{a.weighted(tabs,studioTab);a.gap(tabs,8);a.weighted(tabs,deviceTab);}
             summary.setText(studio?"Recommended · Natural Studio HQ voices included with the app. Work offline.":"Additional offline English voices installed on your Android device. Quality and accents vary by device.");
             genderButton.setText(gender+" ▾");accentButton.setText(accent+" ▾");
             buildEntries();list.removeAllViews();rows.clear();

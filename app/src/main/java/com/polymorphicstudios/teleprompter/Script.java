@@ -15,14 +15,14 @@ final class Script {
     final java.util.ArrayList<SpeakerColors.Range> speakerRanges=new java.util.ArrayList<>();
     int wpm=130, size=38, width=85, spacing=35, countdown=3, focus=40, color=0;
     boolean mirror=false, flip=false, loop=false, center=false, pinned=false, voice=false, hideUnusedControls=true;
-    float progress=0,liveProgress=0; String lastTake="",lastTakeName="";
+    float progress=0,liveProgress=0; String lastTake="",lastTakeName="",takeHistory="[]",appearanceOverrides="{}";
     int runs=0; long lastSeconds=0; String rehearsalHistory="[]",syncUri="",syncName="",syncHash="",syncState="Not checked"; long syncChecked=0; boolean syncBeforeRead=true;
     JSONObject json() throws Exception {
         JSONObject o=new JSONObject();
         o.put("id",id).put("title",title).put("text",text).put("source",source).put("remoteHash",remoteHash).put("linkState",linkState).put("checkedAt",checkedAt).put("extraSpeakers",extraSpeakers).put("speakerPhotos",speakerPhotos).put("showSpeakerPhotos",showSpeakerPhotos).put("styles",styles).put("practiceRole",practiceRole).put("partnerCues",partnerCues).put("partnerSpeak",partnerSpeak).put("spokenMode",spokenMode).put("spokenExclusions",spokenExclusions).put("partnerVoices",partnerVoices).put("speechMode",speechMode).put("rememberedSpokenMode",rememberedSpokenMode).put("liveAnchor",liveAnchor).put("rehearsalAnchor",rehearsalAnchor).put("liveAnchorHash",liveAnchorHash).put("rehearsalAnchorHash",rehearsalAnchorHash).put("rememberedRole",rememberedRole).put("manualColors",manualColors).put("font",font).put("guide",guide).put("guideWeight",guideWeight).put("remoteKeys",remoteKeys).put("modified",modified)
             .put("wpm",wpm).put("size",size).put("width",width).put("spacing",spacing).put("countdown",countdown)
             .put("focus",focus).put("color",color).put("speakerColors",speakerColors).put("mirror",mirror).put("flip",flip).put("loop",loop)
-            .put("center",center).put("hideUnusedControls",hideUnusedControls).put("pinned",pinned).put("voice",voice).put("progress",progress).put("liveProgress",liveProgress).put("lastTake",lastTake).put("lastTakeName",lastTakeName).put("runs",runs).put("lastSeconds",lastSeconds).put("rehearsalHistory",rehearsalHistory).put("syncUri",syncUri).put("syncName",syncName).put("syncHash",syncHash).put("syncState",syncState).put("syncChecked",syncChecked).put("syncBeforeRead",syncBeforeRead);
+            .put("center",center).put("hideUnusedControls",hideUnusedControls).put("pinned",pinned).put("voice",voice).put("progress",progress).put("liveProgress",liveProgress).put("appearanceOverrides",appearanceOverrides).put("takeHistory",takeHistory).put("lastTake",lastTake).put("lastTakeName",lastTakeName).put("runs",runs).put("lastSeconds",lastSeconds).put("rehearsalHistory",rehearsalHistory).put("syncUri",syncUri).put("syncName",syncName).put("syncHash",syncHash).put("syncState",syncState).put("syncChecked",syncChecked).put("syncBeforeRead",syncBeforeRead);
         return o;
     }
     static Script from(JSONObject o) {
@@ -34,7 +34,7 @@ final class Script {
         s.countdown=clamp(o.optInt("countdown",3),0,10); s.focus=clamp(o.optInt("focus",40),20,70); s.color=clamp(o.optInt("color",0),0,2);s.speakerColors=clamp(o.optInt("speakerColors",1),0,3);
         s.mirror=o.optBoolean("mirror"); s.flip=o.optBoolean("flip"); s.loop=o.optBoolean("loop"); s.center=o.optBoolean("center");s.hideUnusedControls=o.optBoolean("hideUnusedControls",true);
         s.pinned=o.optBoolean("pinned"); s.voice=o.optBoolean("voice"); s.progress=Math.max(0,Math.min(1,(float)o.optDouble("progress",0)));
-        s.liveProgress=Math.max(0,Math.min(1,(float)o.optDouble("liveProgress",0)));s.lastTake=o.optString("lastTake");s.lastTakeName=o.optString("lastTakeName");s.runs=o.optInt("runs"); s.lastSeconds=o.optLong("lastSeconds");s.rehearsalHistory=o.optString("rehearsalHistory","[]");s.syncUri=o.optString("syncUri");s.syncName=o.optString("syncName");s.syncHash=o.optString("syncHash");s.syncState=o.optString("syncState","Not checked");s.syncChecked=o.optLong("syncChecked",0);s.syncBeforeRead=o.optBoolean("syncBeforeRead",true);return s;
+        s.liveProgress=Math.max(0,Math.min(1,(float)o.optDouble("liveProgress",0)));s.appearanceOverrides=o.optString("appearanceOverrides","{}");s.takeHistory=o.optString("takeHistory","[]");s.lastTake=o.optString("lastTake");s.lastTakeName=o.optString("lastTakeName");s.runs=o.optInt("runs"); s.lastSeconds=o.optLong("lastSeconds");s.rehearsalHistory=o.optString("rehearsalHistory","[]");s.syncUri=o.optString("syncUri");s.syncName=o.optString("syncName");s.syncHash=o.optString("syncHash");s.syncState=o.optString("syncState","Not checked");s.syncChecked=o.optLong("syncChecked",0);s.syncBeforeRead=o.optBoolean("syncBeforeRead",true);return s;
     }
     static final String STARTER_TITLE="Your first take";
     static final String STARTER_TEXT="Welcome to Teleprompter.\n\nGreat presentations start with a clear message and a comfortable pace.\n\nTake a breath. Look towards the camera. Speak as if you are talking to one person.\n\nUse the controls to find your natural reading speed, and tap the screen to pause whenever you need to.\n\nYou are ready for your first take.";
@@ -61,7 +61,7 @@ final class Script {
         return "auto";
     }
     java.util.ArrayList<String> cast(){
-        java.util.ArrayList<String> result=new java.util.ArrayList<>(new Dialogue(text).speakers);
+        java.util.ArrayList<String> result=new java.util.ArrayList<>(dialogue().speakers);
         try{org.json.JSONArray a=new org.json.JSONArray(extraSpeakers);for(int i=0;i<a.length();i++){String name=a.optString(i);if(!name.isEmpty()&&!result.stream().anyMatch(x->x.equalsIgnoreCase(name)))result.add(name);}}catch(Exception ignored){}
         return result;
     }
@@ -78,8 +78,9 @@ final class Script {
     void anchor(boolean live,int character,int hash){if(live){liveAnchor=character;liveAnchorHash=hash;}else{rehearsalAnchor=character;rehearsalAnchorHash=hash;}}
     int anchor(boolean live,int hash){return live?(liveAnchorHash==hash?liveAnchor:-1):(rehearsalAnchorHash==hash?rehearsalAnchor:-1);}
     Script liveCopy() throws Exception {Script copy=from(json());copy.practiceRole="";copy.spokenMode=SpokenParts.NONE;copy.partnerSpeak=false;copy.progress=liveProgress;copy.loop=false;return copy;}
-    Script revisionBackup() throws Exception {Script copy=from(json());copy.id=UUID.randomUUID().toString();copy.title=title+" (previous version)";copy.source="";copy.remoteHash="";copy.linkState="Not checked";copy.checkedAt=0;copy.pinned=false;copy.lastTake="";copy.lastTakeName="";copy.syncUri="";copy.syncName="";copy.syncHash="";copy.syncState="Not checked";copy.syncChecked=0;copy.modified=System.currentTimeMillis();return copy;}
+    Script revisionBackup() throws Exception {Script copy=from(json());copy.id=UUID.randomUUID().toString();copy.title=title+" (previous version)";copy.source="";copy.remoteHash="";copy.linkState="Not checked";copy.checkedAt=0;copy.pinned=false;copy.lastTake="";copy.lastTakeName="";copy.takeHistory="[]";copy.syncUri="";copy.syncName="";copy.syncHash="";copy.syncState="Not checked";copy.syncChecked=0;copy.modified=System.currentTimeMillis();return copy;}
     static int clamp(int n,int min,int max){return Math.max(min,Math.min(max,n));}
+    private String dialogueText;private Dialogue cachedDialogue;Dialogue dialogue(){if(cachedDialogue==null||dialogueText!=text){dialogueText=text;cachedDialogue=new Dialogue(text);}return cachedDialogue;}
     private String countedText; private int cachedWords;
     int words(){if(countedText!=text){countedText=text;cachedWords=words(text);}return cachedWords;}
     static int words(String t){return new ScriptTokens(new Dialogue(t).plain("",false)).words.size();}

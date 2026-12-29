@@ -36,6 +36,9 @@ final class RehearsalHistory {
                 a.add(summary,a.text(duration(latest.optLong("activeMs"))+" active · "+latest.optInt("pauses")+" pauses"+(latest.optBoolean("complete")?" · Completed":" · Partial"),14,MainActivity.INK),-2);
                 if(latest.optInt("mode")==2&&!latest.optBoolean("fallback")&&latest.optLong("readerMs")>=1000){a.gap(summary,8);a.add(summary,a.heading(PracticeTrend.rate(latest)+" matched words/min",20),-2);a.add(summary,a.text("Includes pauses · not a speech accuracy score",12,MainActivity.MUTED),-2);}
                 a.add(body,summary,-2);
+                a.sectionHeading(body,"Suggested next practice");
+                String next=!latest.optString("revision").equals(revision)?"Practise the current revision for a fresh baseline.":latest.optBoolean("fallback")?"Test the microphone before repeating word-follow practice.":latest.optInt("memory")>0&&latest.optInt("hints")>0?"Repeat this memorisation level before increasing the challenge.":!latest.optBoolean("complete")?"Return to practice and try a complete pass, or resume from your saved position.":latest.optInt("mode")==2&&latest.optLong("waitingMs")>latest.optLong("readerMs")/3?"Repeat with a comfortable pace. Waiting for matches may reflect pauses or recognition difficulty.":"Try another complete pass at your preferred pace, or use memorisation to build confidence.";
+                a.add(body,a.text(next,14,MainActivity.INK),-2);a.add(body,a.quietButton("Choose next practice",back),-2);
                 java.util.List<Integer> values=PracticeTrend.rates(history,revision,latest.optInt("memory"));
                 a.sectionHeading(body,"Reading pace over time");
                 if(values.size()>=2){a.add(body,new PracticeChart(a,values,MainActivity.palette),156);a.add(body,a.text("Matched words/min · completed word-follow sessions on this revision and memorisation level",13,MainActivity.MUTED),-2);}

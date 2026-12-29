@@ -13,6 +13,7 @@ final class GlobalSettings {
         a.sectionHeading(body,"Application appearance");
         a.radioOptions(body,AppPalette.MODES,a.themePreference,a::changeTheme);
         a.add(body,a.text("Reading colours are set separately for each script.",13,MainActivity.MUTED),-2);
+        a.switcher(body,"Show presentation readiness check",a.getPreferences(0).getBoolean("presentationCheck",true),v->a.getPreferences(0).edit().putBoolean("presentationCheck",v).apply());
         a.sectionHeading(body,"Default script settings");
         a.option(body,"Pacing","Reading mode, speed and countdown",()->defaults(a,0));
         a.option(body,"Reading appearance","Text size, layout, theme and reading guide",()->defaults(a,1));
@@ -43,11 +44,12 @@ final class GlobalSettings {
                 new AlertDialog.Builder(a).setTitle(name).setItems(options,(d,j)->{if(j==0)rename(a,n);else if(j==1)VoicePicker.choose(a,name,p.voices.get(n),key->{p.voices.set(n,key);persist(a);speakers(a);});else a.partner().preview(p.voices.get(n),name,()->a.toast("Preview complete"),a::toast);}).setNegativeButton("Cancel",null).show();
             });
         }
-        a.sectionHeading(body,"Application spoken parts");
+        a.sectionHeading(body,"How will you rehearse?");
         int mode=p.spokenMode==SpokenParts.LEGACY?(p.playback==1?SpokenParts.SPECIFIC:SpokenParts.NONE):p.spokenMode;
-        a.radioOptions(body,new String[]{"None","All","Specific parts"},mode,i->{p.spokenMode=i;if(i==SpokenParts.SPECIFIC)p.spokenExclusions="[]";persist(a);speakers(a);});
-        if(mode==SpokenParts.SPECIFIC)for(String name:p.names)a.switcher(body,"Read "+name+" aloud",SpokenParts.speaks(mode,p.spokenExclusions,name),v->{p.spokenExclusions=SpokenParts.set(p.spokenExclusions,name,v);persist(a);});
-        if(mode==SpokenParts.NONE){a.sectionHeading(body,"Which lines will you practise?");ArrayList<String> roles=new ArrayList<>();roles.add("All speakers");roles.addAll(p.names);a.radioOptions(body,roles.toArray(new String[0]),p.role+1,i->{p.role=i-1;persist(a);speakers(a);});if(p.role>=0)a.switcher(body,"Show other speakers as context cues",p.playback!=2,v->{p.playback=v?0:2;persist(a);});}
+        int scenario=mode>0?2:p.role>=0?1:0;
+        a.radioOptions(body,new String[]{"Everyone reads their own lines","Practise my lines only","Practise with Studio voices"},scenario,i->{if(i==2){if(p.spokenMode<=0){p.spokenMode=SpokenParts.SPECIFIC;if(p.role>=0)p.spokenExclusions=SpokenParts.set("[]",p.name(p.role),false);}}else{p.spokenMode=SpokenParts.NONE;p.role=i==0?-1:Math.max(0,p.role);}persist(a);speakers(a);});
+        if(scenario==2){a.sectionHeading(body,"Advanced speaker assignments");a.radioOptions(body,new String[]{"All named lines","Specific speakers"},mode==SpokenParts.ALL?0:1,i->{p.spokenMode=i==0?SpokenParts.ALL:SpokenParts.SPECIFIC;persist(a);speakers(a);});if(mode==SpokenParts.SPECIFIC)for(String name:p.names)a.switcher(body,"Read "+name+" aloud",SpokenParts.speaks(mode,p.spokenExclusions,name),v->{p.spokenExclusions=SpokenParts.set(p.spokenExclusions,name,v);persist(a);});}
+        if(scenario==1){a.sectionHeading(body,"I am");a.radioOptions(body,p.names.toArray(new String[0]),Math.max(0,p.role),i->{p.role=i;persist(a);speakers(a);});a.switcher(body,"Show other speakers as context cues",p.playback!=2,v->{p.playback=v?0:2;persist(a);});}
         a.add(body,a.text("The speaking assignments apply to rehearsal. Live presentation always shows all lines.",13,MainActivity.MUTED),-2);
     }
     static void rename(MainActivity a,int index){SetupProfile p=a.setupProfile;String old=p.name(index);EditText field=a.field("Speaker name",old,false);AlertDialog dlg=new AlertDialog.Builder(a).setTitle("Rename default speaker").setView(field).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();dlg.setOnShowListener(v->dlg.getButton(-1).setOnClickListener(w->{String name=field.getText().toString().trim();p.names.set(index,name);String error=p.validateNames();if(!error.isEmpty()){p.names.set(index,old);field.setError(error);return;}if(p.spokenMode==SpokenParts.SPECIFIC){boolean read=SpokenParts.speaks(p.spokenMode,p.spokenExclusions,old);p.spokenExclusions=SpokenParts.set(p.spokenExclusions,old,true);p.spokenExclusions=SpokenParts.set(p.spokenExclusions,name,read);}persist(a);dlg.dismiss();speakers(a);}));dlg.show();}

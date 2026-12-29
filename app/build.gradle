@@ -3,7 +3,7 @@ android {
     namespace 'com.polymorphicstudios.teleprompter'
     compileSdk 35
     androidResources { noCompress += ["bz2", "zip"] }
-    defaultConfig { applicationId 'com.polymorphicstudios.teleprompter'; minSdk 24; targetSdk 35; versionCode 16; versionName '1.5.9'; ndk { abiFilters 'arm64-v8a','armeabi-v7a','x86','x86_64' } }
+    defaultConfig { applicationId 'com.polymorphicstudios.teleprompter'; minSdk 24; targetSdk 35; versionCode 17; versionName '1.6.0'; ndk { abiFilters 'arm64-v8a','armeabi-v7a','x86','x86_64' } }
     sourceSets.main.assets.srcDir(layout.buildDirectory.dir("generated/speechAssets"))
     packaging { jniLibs { useLegacyPackaging = true }; resources { excludes += ["META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/versions/**"] } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

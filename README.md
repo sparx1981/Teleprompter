@@ -93,6 +93,14 @@ Native physical-device testing is still required: compact and expanded Android w
 
 Validation: 84 JVM tests passed, including new metrics, masking, revision and conflict-handling tests. ARM64 debug APK signed and verified, 188,827,577 bytes; the bundled offline speech and Studio voices remain. Physical device and cloud-provider integration tests are still needed.
 
+## 1.6.0 — Stage readiness and rehearsal workflow
+
+- Shared per-script reader appearance with optional Present, Rehearse and Record overrides; pinned preview, separate preview context, restore shared and undo changes since opening settings. Global defaults remain shared and affect only future scripts.
+- Optional presentation readiness summary (permission, pacing and document status), explicit fresh start or resume, and a searchable section picker that pauses the reader before jumping. Offline word follow can recover using a unique exact five-word final phrase within a bounded lookahead; ambiguous phrases never trigger the distant recovery rule.
+- Local recording history migrates the previous latest take; play, compare sequentially, label, export a copy, remove history entries or confirm video deletion. Android may deny deletion of unavailable or externally managed files.
+- Cleaner cards, debounced search, cached dialogue parsing and batches of 40 matching scripts; editor section search, aligned rehearsal speaker preferences, distinct import descriptions, individual walkthrough test statuses, and next-practice recommendations based on observed session data.
+- Adaptive appearance and voice controls retain graphite/indigo, system/dark/light themes, Polymorphic Studios attribution and bundled offline voice/speech assets. Native device visual QA, camera/microphone, deletion and export verification remain release checks.
+
 ## 1.5.9 — Quick pacing and voice discovery
 
 - Tap the pacing mode in the reader to switch between fixed speed, pause during silence, and offline word follow. Playback pauses until Play is pressed; recording/saving locks mode changes. The selected mode is per script, and temporary fixed-speed fallbacks are labelled with recovery options.
