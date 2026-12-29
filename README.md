@@ -93,6 +93,13 @@ Native physical-device testing is still required: compact and expanded Android w
 
 Validation: 84 JVM tests passed, including new metrics, masking, revision and conflict-handling tests. ARM64 debug APK signed and verified, 188,827,577 bytes; the bundled offline speech and Studio voices remain. Physical device and cloud-provider integration tests are still needed.
 
+## 1.5.9 — Quick pacing and voice discovery
+
+- Tap the pacing mode in the reader to switch between fixed speed, pause during silence, and offline word follow. Playback pauses until Play is pressed; recording/saving locks mode changes. The selected mode is per script, and temporary fixed-speed fallbacks are labelled with recovery options.
+- Studio and Device voice tabs, combined gender/accent filters, selected-category opening, inline preview feedback and Android voice installation. Missing named device voices require an explicit replacement instead of silently switching speakers.
+- Clearer reading estimates, rehearsal grouping, audio preparation counts and task-specific help. Pacing changes preserve position and split measured sessions to avoid mixing pacing modes. Partial-start sessions are excluded from comparative charts.
+- Existing offline models, Polymorphic Studios branding, themes and app asset sizes are unchanged. No new neural engine investigation.
+
 ## 1.5.8 — Graphite & Indigo and rehearsal workflows
 
 All 20 source-review recommendations have been addressed in the revised workflows:

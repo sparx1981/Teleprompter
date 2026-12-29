@@ -33,7 +33,10 @@ Library one/two/three-column layout responds to effective width at larger font s
 - Insights: latest session first, local measured-session count and completed passes, comparable completed word-follow sessions only when the script revision and memorisation level match, expandable details; no accuracy/fluency score.
 - Settings: application theme, direct default pacing/appearance/hardware, speaker preferences, reusable reading presets, optional setup walkthrough and help/about. Defaults apply only to future scripts; per-script settings remain autosaved. Speaker rehearsal audio preparation remains with speakers. Settings use preview of real or example text.
 - Editor autosaves text; Done returns to library. Reading mode selection leads directly to Present or the rehearsal workspace. Do not silently overwrite linked scripts; preserve revision backups and explicit publish.
-- Reader pace is a persistent label and announced on manual adjustment, not a toast. Remove duplicate Tools items when direct navigation is visible.
+- Reader pace is a 48dp interactive selector with a chevron. Changing mode pauses until Play, preserves the current script anchor, and is locked during recording or saving. Temporary fallback is explicitly labelled and recoverable. Remove duplicate Tools items when direct navigation is visible.
+
+## Voice chooser and recovery
+Studio voices and Device voices are always visible as two categories. Studio remains recommended, Android voices are offline-only and identified with user-confirmed gender or Unlabelled. Combined filters, selected-category opening, inline preview status, persistent row focus and explicit device voice replacement. A named device voice cannot silently default to another. Device settings are available through Install more voices; refresh after installation. 
 
 ## Verification
 Automated layout, contrast, preference isolation, comparable-session criteria and prior regression tests. Native visual inspection and interaction on actual phone/tablet, TalkBack, large fonts, microphone and recording, and document-provider testing remain required; no device/emulator available in build environment. No new raster assets or model downloads are introduced.

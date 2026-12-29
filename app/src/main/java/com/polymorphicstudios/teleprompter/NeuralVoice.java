@@ -55,23 +55,25 @@ final class NeuralVoice {
             OfflineSpeech.delete(new File(context.getCacheDir(),"kokoro-audio"));
         }finally{OfflineSpeech.delete(temp);}
     }
-    void preview(String key,Runnable done,Consumer<String> error){
+    void preview(String key,Runnable done,Consumer<String> error){preview(key,()->{},done,error);}
+    void preview(String key,Runnable started,Runnable done,Consumer<String> error){
         stop();long g=generation;int sid=id(key);
         // Actual samples of the eight included voices. No model initialization or network needed.
         try{
             File file=new File(context.getCacheDir(),"studio-preview-"+sid+".mp3");
             try(InputStream in=new android.util.Base64InputStream(context.getAssets().open("studio-previews/"+sid+".b64"),Base64.DEFAULT);
                 OutputStream out=new FileOutputStream(file)){byte[] buffer=new byte[4096];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);}
-            play(file,g,done,error);
+            play(file,g,started,done,error);
         }catch(Exception e){Log.e("StudioVoice","Preview failed",e);error.accept("Unable to play preview. Check media volume and try again.");}
     }
-    private void play(File wav,long g,Runnable done,Consumer<String> error){
+    private void play(File wav,long g,Runnable done,Consumer<String> error){play(wav,g,()->{},done,error);}
+    private void play(File wav,long g,Runnable started,Runnable done,Consumer<String> error){
         if(g!=generation||closed)return;
         try{
             releasePlayer();MediaPlayer m=new MediaPlayer();player=m;
             m.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
             m.setDataSource(wav.getPath());
-            m.setOnPreparedListener(p->{if(player==m&&g==generation)m.start();});
+            m.setOnPreparedListener(p->{if(player==m&&g==generation){m.start();started.run();}});
             m.setOnCompletionListener(p->{if(player==m){releasePlayer();done.run();}});
             m.setOnErrorListener((p,w,e)->{if(player==m){releasePlayer();error.accept("Could not play Studio voice. Check media volume.");}return true;});
             m.prepareAsync();

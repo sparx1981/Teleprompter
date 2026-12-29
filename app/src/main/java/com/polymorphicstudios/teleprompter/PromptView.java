@@ -86,6 +86,15 @@ final class PromptView extends View {
         if(layout==null)return;
         if(wordFollow&&!tokens.words.isEmpty())seek(tokens.wordAt(character)/(float)tokens.words.size());else seek(positionForChar(character)/max);
     }
+    void changePacing(int mode){
+        // Preserve the character anchor (not percentage, which differs by pacing).
+        int anchor=layout==null?pendingAnchor:readingCharacter();boolean pendingCue=!activeCue.isEmpty();int cue=cueIndex;
+        boolean partnerPending=cueUntil==Long.MAX_VALUE;
+        boolean wasFinished=finished;pause();int retainedCue=partnerPending?Math.max(0,cue-1):cue;
+        s.speechMode=mode;s.voice=mode==1;wordFollow=mode==2&&!tokens.words.isEmpty();audible=mode!=1;ready=true;
+        if(layout!=null){if(anchor>=0)setPosition(wordFollow?tokens.wordAt(anchor)/(float)tokens.words.size():positionForChar(anchor)/max);if(pendingCue)cueIndex=retainedCue;finished=wasFinished;}else if(anchor>=0)pendingAnchor=anchor;
+        revision++;invalidate();notifyChange();
+    }
     void toggle(){
         if(playing){pause();return;}if(!ready)return;
         if(finished){if(restartRequested!=null)restartRequested.run();else seek(0);}

@@ -10,18 +10,19 @@ final class PartnerVoice {
     private TextToSpeech tts;
     final NeuralVoice neural; private final Context context;
     private boolean ready,failed,closed;
-    private final ArrayList<Runnable> pending=new ArrayList<>();
-    private Runnable completion; private java.util.function.Consumer<String> failure;
+    private final ArrayList<Runnable> pending=new ArrayList<>(),readyObservers=new ArrayList<>();
+    private Runnable completion, playbackStarted; private java.util.function.Consumer<String> failure;
     private String activeId="";
     PartnerVoice(Context context){
         this.context=context.getApplicationContext();neural=new NeuralVoice(context);
         tts=new TextToSpeech(context.getApplicationContext(),status->main.post(()->{
             if(closed)return;ready=status==TextToSpeech.SUCCESS;failed=!ready;
-            if(ready)tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){public void onStart(String id){}public void onDone(String id){done(id);}public void onError(String id){fail(id,"Device voice could not read this line.");}});
-            ArrayList<Runnable> callbacks=new ArrayList<>(pending);pending.clear();for(Runnable r:callbacks)r.run();
+            if(ready)tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){public void onStart(String id){main.post(()->{if(id.equals(activeId)&&playbackStarted!=null)playbackStarted.run();});}public void onDone(String id){done(id);}public void onError(String id){fail(id,"Device voice could not read this line.");}});
+            ArrayList<Runnable> callbacks=new ArrayList<>(pending);pending.clear();for(Runnable r:callbacks)r.run();ArrayList<Runnable> observers=new ArrayList<>(readyObservers);readyObservers.clear();for(Runnable r:observers)r.run();
         }));
     }
     void whenReady(Runnable r){if(ready||failed)r.run();else pending.add(r);}
+    void observeReady(Runnable r){if(ready||failed)r.run();else readyObservers.add(r);}
     List<Voice> voices(){
         ArrayList<Voice> result=new ArrayList<>();if(!ready)return result;
         Set<Voice> all=tts.getVoices();if(all!=null)for(Voice v:all){
@@ -37,26 +38,31 @@ final class PartnerVoice {
         }
         neural.stop();speakSystem(text,choice,speaker,done,error);
     }
-    void preview(String choice,String speaker,Runnable done,java.util.function.Consumer<String> error){
+    void preview(String choice,String speaker,Runnable done,java.util.function.Consumer<String> error){preview(choice,speaker,()->{},done,error);}
+    void preview(String choice,String speaker,Runnable started,Runnable done,java.util.function.Consumer<String> error){
         stop();
-        if(NeuralVoice.isNeural(choice)||choice.equals("auto"))neural.preview(NeuralVoice.choiceFor(choice,speaker),done,error);
-        else speakSystem("Hello. I am your rehearsal partner. Speak naturally, and take your time.",choice,speaker,done,error);
+        if(NeuralVoice.isNeural(choice)||choice.equals("auto"))neural.preview(NeuralVoice.choiceFor(choice,speaker),started,done,error);
+        else speakSystem("Hello. I am your rehearsal partner. Speak naturally, and take your time.",choice,speaker,started,done,error);
     }
-    private void speakSystem(String text,String choice,String speaker,Runnable done,java.util.function.Consumer<String> error){
+    static boolean automaticDeviceChoice(String choice){return Arrays.asList("auto","lower","higher").contains(choice);}
+    static boolean deviceChoiceAvailable(String choice,Collection<String> voices){return automaticDeviceChoice(choice)?!voices.isEmpty():voices.contains(choice);}
+    private void speakSystem(String text,String choice,String speaker,Runnable done,java.util.function.Consumer<String> error){speakSystem(text,choice,speaker,()->{},done,error);}
+    private void speakSystem(String text,String choice,String speaker,Runnable started,Runnable done,java.util.function.Consumer<String> error){
         whenReady(()->{
             if(closed)return;List<Voice> options=voices();
-            if(options.isEmpty()){error.accept("No offline voice available for this line.");return;}
+            ArrayList<String> names=new ArrayList<>();for(Voice v:options)names.add(v.getName());
+            if(!deviceChoiceAvailable(choice,names)){error.accept(automaticDeviceChoice(choice)?"No offline device voice available. Choose a Studio voice or install a device voice.":"The assigned device voice is no longer available. Choose a replacement voice.");return;}
             int best=options.get(0).getQuality(), top=1;while(top<options.size()&&options.get(top).getQuality()==best)top++;
             Voice selected=options.get(Math.floorMod(speaker.toLowerCase(Locale.ROOT).hashCode(),top));
             for(Voice v:options)if(v.getName().equals(choice)){selected=v;break;}
             if(tts.setVoice(selected)!=TextToSpeech.SUCCESS){error.accept("Device voice unavailable.");return;}
             tts.setSpeechRate(1f);tts.setPitch(choice.equals("lower")?.85f:choice.equals("higher")?1.15f:1f);
-            activeId=UUID.randomUUID().toString();completion=done;failure=error;
+            activeId=UUID.randomUUID().toString();completion=done;failure=error;playbackStarted=started;
             if(tts.speak(text,TextToSpeech.QUEUE_FLUSH,null,activeId)!=TextToSpeech.SUCCESS)fail(activeId,"Device voice could not start.");
         });
     }
     void fail(String id,String message){main.post(()->{if(id.equals(activeId)){java.util.function.Consumer<String> r=failure;failure=null;completion=null;activeId="";if(r!=null)r.accept(message);}});}
     void done(String id){main.post(()->{if(id.equals(activeId)){Runnable r=completion;completion=null;activeId="";if(r!=null)r.run();}});}
-    void stop(){neural.stop();activeId="";completion=null;failure=null;pending.clear();if(tts!=null)tts.stop();}
-    void close(){closed=true;stop();neural.close();if(tts!=null){tts.shutdown();tts=null;}}
+    void stop(){neural.stop();activeId="";completion=null;failure=null;playbackStarted=null;pending.clear();if(tts!=null)tts.stop();}
+    void close(){closed=true;readyObservers.clear();stop();neural.close();if(tts!=null){tts.shutdown();tts=null;}}
 }

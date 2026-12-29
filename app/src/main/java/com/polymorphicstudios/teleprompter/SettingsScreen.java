@@ -62,7 +62,7 @@ final class SettingsScreen {
     }
     void pacing(){
         hint("Applies to presenting, rehearsing and recording. Floating mode uses fixed speed.");
-        String[] labels={"Fixed speed","Pause during silence","Follow spoken words"},desc={"Scroll at a steady words-per-minute rate.","Scroll at your chosen pace only while speech is detected.","Advance with the words you say. Uses offline English speech recognition."};
+        String[] labels=PacingMode.LABELS,desc=PacingMode.DETAILS;
         for(int i=0;i<3;i++){int n=i;choice(body,labels[i],desc[i],s.speechMode==i,()->{stopMic();s.speechMode=n;s.voice=n==1;save();refresh();},true);}
         if(s.speechMode!=2||fallback)slider(body,s.speechMode==2?"Fallback reading speed":"Reading speed",40,300,s.wpm," WPM",v->s.wpm=v,true);
         if(s.speechMode==2){a.add(body,a.quietButton(fallback?"Hide fallback settings":"Advanced pacing settings",()->{fallback=!fallback;refresh();}),-2);if(fallback)hint("Used only if speech recognition is unavailable, or in floating mode.");}
@@ -140,7 +140,7 @@ final class SettingsScreen {
     void audioPreparation(){
         Script demo=RichText.presentation(s,false);ArrayList<String[]> parts=StudioDialogue.parts(s,new ScriptTokens(demo.text));if(parts.isEmpty()){hint("No Studio dialogue assigned to the application.");return;}
         NeuralVoice engine=a.partner().neural;int cached=engine.cachedCount(parts);
-        prepStatus=a.text(preparing?"Preparing rehearsal audio…":cached==parts.size()?"Ready to rehearse · "+cached+" passages cached":cached+" of "+parts.size()+" passages cached",14,MainActivity.MUTED);prepStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);a.add(body,prepStatus,-2);
+        prepStatus=a.text(preparing?"Preparing rehearsal audio…":cached==parts.size()?"Ready to rehearse · "+cached+" lines ready to play":cached+" of "+parts.size()+" lines ready to play",14,MainActivity.MUTED);prepStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);a.add(body,prepStatus,-2);
         hint("Optional: generate partner lines before rehearsal for smoother playback. Changes to dialogue or voices need new audio.");
         prepButton=a.button(preparing?"Cancel preparation":"Prepare rehearsal audio",false,()->{if(preparing){engine.stop();preparing=false;refresh();return;}preparing=true;prepButton.setText("Cancel preparation");engine.prepare(parts,message->{if(active()&&prepStatus!=null)prepStatus.setText(message);},result->{preparing=false;if(active()){if(prepStatus!=null)prepStatus.setText(result);if(prepButton!=null)prepButton.setText("Prepare again");}});});a.add(body,prepButton,-2);
     }
