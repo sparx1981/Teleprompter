@@ -1,4 +1,4 @@
-name: Android APK
+name: Android APK and release candidate
 on: [push, workflow_dispatch]
 jobs:
   build:
@@ -11,16 +11,62 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
-      - run: gradle :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --stacktrace
-      - name: Show lint findings
-        if: always()
-        run: |
-          if [ -f app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt ]; then
-            cat app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
-          fi
+          gradle-version: '8.11.1'
+      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - run: gradle :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:bundleRelease --stacktrace
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: Teleprompter-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Teleprompter-unsigned-AAB
+          path: app/build/outputs/bundle/release/*.aab
+  store-capture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - run: gradle :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            mkdir -p store-captures/phone store-captures/tablet
+            adb install -g app/build/outputs/apk/debug/app-debug.apk
+            adb install -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell settings put global sysui_demo_allowed 1
+            adb shell am broadcast -a com.android.systemui.demo -e command enter
+            adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0930
+            adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
+            adb shell wm size 1080x1920
+            adb shell wm density 420
+            adb shell am instrument -w com.polymorphicstudios.teleprompter.test/com.polymorphicstudios.teleprompter.StoreCapture
+            adb pull /sdcard/Android/data/com.polymorphicstudios.teleprompter/files/store-captures/. store-captures/phone
+            adb shell am force-stop com.polymorphicstudios.teleprompter
+            adb shell wm size 1600x2560
+            adb shell wm density 240
+            adb shell am instrument -w com.polymorphicstudios.teleprompter.test/com.polymorphicstudios.teleprompter.StoreCapture
+            adb pull /sdcard/Android/data/com.polymorphicstudios.teleprompter/files/store-captures/. store-captures/tablet
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Teleprompter-actual-device-screenshots
+          path: store-captures/
