@@ -18,17 +18,41 @@ final class RehearsalHistory {
         return text+"\nCompleted passes: "+o.optInt("passes");
     }
     static void show(MainActivity a,Script s,Runnable back){
-        a.stopSession();a.saveEditor();a.current=s;a.base("analytics");a.analyticsBack=back;
-        LinearLayout top=a.row();top.addView(a.quietButton("Back",back));a.gap(top,8);a.weighted(top,a.heading("Rehearsal insights",23));a.add(a.root,top,-2);a.gap(a.root,8);a.add(a.root,a.text(s.title+" · stored on this device",13,MainActivity.MUTED),-2);
-        ScrollView scroll=new ScrollView(a);LinearLayout body=a.col();scroll.addView(body);a.root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));JSONArray history=RehearsalMetrics.records(s.rehearsalHistory);
-        a.sectionHeading(body,"Practice history");if(history.length()==0){a.add(body,a.text("No measured rehearsal yet. Start a rehearsal or memorisation practice to collect local timing and progress observations.",15,MainActivity.MUTED),-2);}
-        else{
-            long active=0;int complete=0;for(int i=0;i<history.length();i++){JSONObject o=history.optJSONObject(i);if(o!=null){active+=o.optLong("activeMs");complete+=o.optInt("passes");}}
-            a.add(body,a.heading(history.length()+" sessions · "+duration(active)+" active",20),-2);a.add(body,a.text(complete+" completed passes in stored history",13,MainActivity.MUTED),-2);a.gap(body,12);
-            for(int i=0;i<history.length();i++){JSONObject o=history.optJSONObject(i);if(o==null)continue;LinearLayout card=a.col();card.setPadding(a.d(14),a.d(12),a.d(14),a.d(12));card.setBackground(a.outlined(MainActivity.PANEL));a.add(card,a.heading(DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT).format(new Date(o.optLong("started"))),16),-2);a.add(card,a.text(RehearsalMetrics.mode(o)+" · "+(o.optBoolean("complete")?"Completed":"Partial")+(o.optString("revision").equals(LinkedRevision.hash(s.text))?"":" · Earlier script revision"),13,MainActivity.MINT),-2);a.gap(card,8);a.add(card,a.text(details(o),14,MainActivity.INK),-2);a.add(body,card,-2);a.gap(body,10);}
+        a.stopSession();a.saveEditor();a.current=s;
+        LinearLayout body=a.pageBody("analytics","Rehearsal insights",s.title+" · stored on this device",back);a.analyticsBack=back;
+        JSONArray history=RehearsalMetrics.records(s.rehearsalHistory);
+        String revision=LinkedRevision.hash(s.text);
+        if(history.length()==0){
+            a.add(body,a.heading("Your practice starts here",21),-2);a.gap(body,8);
+            a.add(body,a.text("Practise reading or memorising to measure progress, time and recognised words. Your results stay on this device.",15,MainActivity.MUTED),-2);
+        }else{
+            long active=0;int completed=0;for(int i=0;i<history.length();i++){JSONObject o=history.optJSONObject(i);if(o!=null){active+=o.optLong("activeMs");completed+=o.optInt("passes");}}
+            JSONObject latest=history.optJSONObject(0);
+            a.add(body,a.heading(history.length()+" measured sessions",23),-2);a.gap(body,4);
+            a.add(body,a.text(duration(active)+" active time · "+completed+" completed passes",14,MainActivity.MUTED),-2);
+            if(latest!=null){a.sectionHeading(body,"Latest session");LinearLayout summary=a.col();summary.setPadding(a.d(16),a.d(14),a.d(16),a.d(14));summary.setBackground(a.outlined(MainActivity.PANEL));
+                a.add(summary,a.text(RehearsalMetrics.mode(latest),13,MainActivity.MUTED),-2);a.gap(summary,8);
+                a.add(summary,a.heading(latest.optInt("position")+"% final script position",24),-2);
+                a.add(summary,a.text(duration(latest.optLong("activeMs"))+" active · "+latest.optInt("pauses")+" pauses"+(latest.optBoolean("complete")?" · Completed":" · Partial"),14,MainActivity.INK),-2);
+                if(latest.optInt("mode")==2&&!latest.optBoolean("fallback")&&latest.optLong("readerMs")>=1000){a.gap(summary,8);a.add(summary,a.heading(PracticeTrend.rate(latest)+" matched words/min",20),-2);a.add(summary,a.text("Includes pauses · not a speech accuracy score",12,MainActivity.MUTED),-2);}
+                a.add(body,summary,-2);
+                java.util.List<Integer> values=PracticeTrend.rates(history,revision,latest.optInt("memory"));
+                a.sectionHeading(body,"Reading pace over time");
+                if(values.size()>=2){a.add(body,new PracticeChart(a,values,MainActivity.palette),156);a.add(body,a.text("Matched words/min · completed word-follow sessions on this revision and memorisation level",13,MainActivity.MUTED),-2);}
+                else a.add(body,a.text("Complete at least two comparable word-follow sessions on this script version and memorisation level to see a trend.",14,MainActivity.MUTED),-2);
+            }
+            a.sectionHeading(body,"Practice history");
+            for(int i=0;i<history.length();i++){JSONObject o=history.optJSONObject(i);if(o==null)continue;
+                LinearLayout card=a.col();card.setPadding(a.d(14),a.d(10),a.d(14),a.d(10));card.setBackground(a.outlined(MainActivity.PANEL));
+                a.add(card,a.heading(DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT).format(new Date(o.optLong("started"))),16),-2);
+                a.add(card,a.text(RehearsalMetrics.mode(o)+" · "+(o.optBoolean("complete")?"Completed":"Partial")+(o.optString("revision").equals(revision)?"":" · Earlier script revision"),13,MainActivity.MUTED),-2);
+                a.add(card,a.text(duration(o.optLong("activeMs"))+" active · "+o.optInt("position")+"% final position",13,MainActivity.INK),-2);
+                TextView detail=a.text(details(o),14,MainActivity.INK);detail.setVisibility(android.view.View.GONE);
+                TextView expand=a.quietButton("Show session details",()->{});expand.setOnClickListener(v->{boolean show=detail.getVisibility()!=android.view.View.VISIBLE;detail.setVisibility(show?android.view.View.VISIBLE:android.view.View.GONE);expand.setText(show?"Hide session details":"Show session details");});a.add(card,expand,-2);a.add(card,detail,-2);
+                a.add(body,card,-2);a.gap(body,8);}
         }
-        a.add(body,a.text("These are observed reader and recognition statistics, not a fluency or pronunciation score. Fixed pace cannot establish what was spoken. Waiting for a recognition match is not necessarily silence.",13,MainActivity.MUTED),-2);a.gap(body,12);
+        a.gap(body,12);a.add(body,a.text("These are reader and recognition observations, not fluency or pronunciation scores. Fixed pace cannot establish what was spoken. Waiting for a match is not necessarily silence.",13,MainActivity.MUTED),-2);
         if(history.length()>0)a.add(body,a.quietButton("Clear rehearsal insights",()->new AlertDialog.Builder(a).setTitle("Clear local rehearsal insights?").setMessage("This removes measured sessions, not your script, recording or reading positions.").setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,w)->{s.rehearsalHistory="[]";a.save();show(a,s,back);}).show()),-2);
-        a.add(a.root,a.button("Rehearse",true,()->a.openReader(s,false)),-2);
+        a.add(a.root,a.button("Practise again",true,()->{a.practiceOrigin=true;a.startFreshRehearsal(s);}),-2);
     }
 }

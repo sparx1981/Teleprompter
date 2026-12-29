@@ -24,8 +24,8 @@ final class RichText {
         SpannableStringBuilder b=new SpannableStringBuilder(text);
         try{JSONArray array=new JSONArray(styles);for(int i=0;i<Math.min(array.length(),10000);i++){JSONObject o=array.getJSONObject(i);int start=o.optInt("start",-1),end=o.optInt("end",-1);Object span=span(o.optString("type"));if(span!=null&&start>=0&&end>start&&end<=b.length())b.setSpan(span,start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);}}catch(Exception ignored){}
         if(cues){for(ScriptTokens.Cue cue:new ScriptTokens(text).cues){
-            b.setSpan(new BackgroundColorSpan(0xff243e39),cue.start,cue.end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            b.setSpan(new ForegroundColorSpan(0xffb6ffdf),cue.start,cue.end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            b.setSpan(new BackgroundColorSpan(0xff303762),cue.start,cue.end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            b.setSpan(new ForegroundColorSpan(0xffd9dbff),cue.start,cue.end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             b.setSpan(new RelativeSizeSpan(.75f),cue.start,cue.end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }}
         return b;
@@ -47,19 +47,32 @@ final class RichText {
                 b.setSpan(new ForegroundColorSpan(fg),range.start,range.end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             if(range.name)for(BackgroundColorSpan span:b.getSpans(range.start,range.end,BackgroundColorSpan.class)){
-                if(span.getBackgroundColor()==0xff243e39)b.removeSpan(span);
+                if(span.getBackgroundColor()==0xff303762)b.removeSpan(span);
             }
         }
         return b;
     }
+    // The semantic colours remain unchanged in the saved script; the light editor draws darker ink.
+    static final class EditorInk extends ForegroundColorSpan {
+        final int visible;EditorInk(int stored,int visible){super(stored);this.visible=visible;}
+        @Override public void updateDrawState(TextPaint paint){paint.setColor(visible);}
+    }
+    static final class EditorHighlight extends BackgroundColorSpan {
+        EditorHighlight(){super(HIGHLIGHT);}
+        @Override public void updateDrawState(TextPaint paint){paint.bgColor=0xffffe3a7;}
+    }
     static final class EditorTag extends CharacterStyle {
         final int color; EditorTag(int color){this.color=color;}
-        public void updateDrawState(TextPaint paint){paint.bgColor=color;paint.setColor(0xffe2f5f0);}
+        public void updateDrawState(TextPaint paint){paint.bgColor=color;paint.setColor(0xfff4f5ff);}
     }
     static void editorTags(Spannable text){
+        if(MainActivity.palette.light){
+            for(ForegroundColorSpan span:text.getSpans(0,text.length(),ForegroundColorSpan.class)){String k=kind(span);if(span instanceof EditorInk||k==null)continue;int a=text.getSpanStart(span),b=text.getSpanEnd(span),flags=text.getSpanFlags(span);text.removeSpan(span);text.setSpan(new EditorInk(span.getForegroundColor(),k.equals("mint")?0xff17664f:0xff80530c),a,b,flags);}
+            for(BackgroundColorSpan span:text.getSpans(0,text.length(),BackgroundColorSpan.class)){if(span instanceof EditorHighlight||span.getBackgroundColor()!=HIGHLIGHT)continue;int a=text.getSpanStart(span),b=text.getSpanEnd(span),flags=text.getSpanFlags(span);text.removeSpan(span);text.setSpan(new EditorHighlight(),a,b,flags);}
+        }
         for(EditorTag tag:text.getSpans(0,text.length(),EditorTag.class))text.removeSpan(tag);
         java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?im)\\[(?:SPEAKER|CUE):[^\\]\\r\\n]+\\]|^\\p{L}[\\p{L} .'-]{0,39}:").matcher(text);
-        while(m.find()){int color=0xff254b47;String tag=m.group();if(tag.toUpperCase(Locale.ROOT).contains("SPEAKER")||!tag.startsWith("["))color=Math.floorMod(tag.toLowerCase(Locale.ROOT).hashCode(),2)==0?0xff634139:0xff254b47;text.setSpan(new EditorTag(color),m.start(),m.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);}
+        while(m.find()){int color=0xff343b70;String tag=m.group();if(tag.toUpperCase(Locale.ROOT).contains("SPEAKER")||!tag.startsWith("["))color=Math.floorMod(tag.toLowerCase(Locale.ROOT).hashCode(),2)==0?0xff634139:0xff343b70;text.setSpan(new EditorTag(color),m.start(),m.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);}
     }
     static Script presentation(Script original,boolean fixed){
         try{

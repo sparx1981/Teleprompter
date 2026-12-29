@@ -1,38 +1,39 @@
-# Teleprompter design
+# Teleprompter design — Graphite & Indigo
 
-## Purpose
+## Purpose and direction
+Operate-mode Android tool for confident delivery. The solo presenter owns the primary path: select a script and Present immediately. Rehearsal, memorisation, recording and history live in a distinct practice workspace. Retain local/offline processing, script revision safeguards and Polymorphic Studios attribution. Physical usage ranges from a dim stage to a bright tablet workspace, so app appearance follows the system unless Dark or Light is selected. Reading theme is separately controlled per script.
 
-Operate-mode Android tool for confident delivery. Prioritise the live script and the solo speaker, then make dialogue, rehearsal and recording accessible without crowding the stage. Preserve the Polymorphic Studios dark/mint visual identity, offline features and existing script data.
+## Colour system
+The source of truth is AppPalette.java; native Android light/dark style resources match its accent and background.
 
-## Hierarchy and tokens
+| Role | Dark | Light |
+|---|---|---|
+| Background | #101318 | #F5F6FA |
+| Panel | #1C222C | #FFFFFF |
+| Primary ink | #F4F5F9 | #191D28 |
+| Secondary ink | #A9B3C3 | #535E70 |
+| Indigo accent | #878DF5 | #4449A8 |
+| On accent | #101318 | #FFFFFF |
+| Interactive outline | #657487 | #788292 |
+| Decorative line | #343E4C | #D9DDE7 |
+| Selected surface | #292E4B | #E8E9FF |
+| Warning | #F4BD68 | #8C5200 |
+| Recording/error | #FF747C | #B12635 |
 
-- Background #111A21, raised surface #202C35, outline #35454E, foreground #F3F6F8, muted #A8B5C3, primary #83DFCF with dark foreground. Use mint for primary action, selection and live status, not every metadata label.
-- Android system sans. Library title 26sp, section 18–20sp, card title 19sp, controls 14sp, metadata 12–13sp. Reading type remains user-configurable.
-- Window margins 12/16/24dp; 8dp adjacent actions; 16dp section rhythm; 48dp minimum interactive targets. Native Button ripple and focus outline; text buttons for secondary actions. Card shape 13dp.
-- Do not replace the stage with controls. Keep playback primary, progress visible, and conditional WPM controls. Record mode prioritises the record action. Less frequent tools live in labelled popup menus.
+Primary and secondary text exceed 4.5:1 on their intended surfaces. Interactive outlines exceed 3:1. Selected filters use indigo tint/outline rather than a second filled primary. Avoid colour-only status. Reader colours white/amber/cream remain independent of chrome; user-defined rich formatting retains its stored semantics. The editor uses more readable variants of explicit rich-text colours in light mode. Splash uses the theme palette, sideways text wave animation, creation attribution, and reduced-motion preference. Launcher icon matches indigo.
 
-## Layout rules
+## Type, layout and controls
+Android system sans; title 24–26sp, sections 18–20sp, script title 19sp, actions 14sp, labels 12–14sp. Minimum target 48dp; primary reader/record actions 56dp. Icon utilities 48dp with 24dp artwork and explicit accessibility labels. Gap 8dp, section rhythm 16dp, panel corners 13dp. Use raised panels and clear outline for controls, subtle divider for non-interactive surfaces. State-aware background and text colours, keyboard focus, ripple, disabled/loading states. Recording stop is red with a text label. Avoid duplicate navigation.
 
-- Library: scrollable search, import, filters and cards; one column below 680dp, two at 680dp, three at 1080dp. Search and import share a row from 720dp; content capped at 1240dp. Empty states reflect the active filter.
-- Editor: title, format tools and text before footer. Footer has More (Share/Record), Settings and Start prompter. Text measure constrained to 880dp. Footer yields to IME; entry is preserved when rotating.
-- Reader: portrait controls below stage; side controls in expanded windows or short wide windows. Side controls scroll, stage stays weighted. Full screen removes controls. Voice status separate from progress; fixed WPM time-left not shown in word-follow. Tools contains floating widget and conditional Studio preparation.
-- Settings: horizontally scrollable tabs, grouping by task, preview stays visible beside scrollable controls on wide/short windows and above them in compact windows. Photos follow speaker assignments.
-- Onboarding: bounded width, scrollable questions, native selection indicators, flexible label heights, anchored navigation.
+Library one/two/three-column layout responds to effective width at larger font scales. Header contains attribution and settings; New script and Import script share a row where space permits. Search, filters, cards with Present, Rehearse, practice history and Edit. Quick resume is visible for partially read scripts. On a narrow screen or large font, key action groups stack; compact reader secondary controls scroll while Play/Reveal and recording Stop stay reachable. Expanded Android windows retain a side reader panel and adaptive per-script settings navigation; large font prefers compact settings navigation.
+
+## Task flows
+- Import: file, public link, shared plain-text document, or paste text. Provider-backed shared document access is optional; native Google Docs links are read-only imports.
+- Rehearse: practise reading from the beginning, resume an incomplete rehearsal, memorise with three levels, insights, record and review a take. Back returns to the practice workspace. Present remains direct and uses all human lines. Memorisation starts independently and never changes regular reading progress.
+- Insights: latest session first, local measured-session count and completed passes, comparable completed word-follow sessions only when the script revision and memorisation level match, expandable details; no accuracy/fluency score.
+- Settings: application theme, direct default pacing/appearance/hardware, speaker preferences, reusable reading presets, optional setup walkthrough and help/about. Defaults apply only to future scripts; per-script settings remain autosaved. Speaker rehearsal audio preparation remains with speakers. Settings use preview of real or example text.
+- Editor autosaves text; Done returns to library. Reading mode selection leads directly to Present or the rehearsal workspace. Do not silently overwrite linked scripts; preserve revision backups and explicit publish.
+- Reader pace is a persistent label and announced on manual adjustment, not a toast. Remove duplicate Tools items when direct navigation is visible.
 
 ## Verification
-
-Window rules are tested in JVM tests. Native render, TalkBack, font scaling, IME, rotation and camera/recording need verification on actual Android phone and tablet; no screenshots are claimed from a desktop simulation.
-
-## 1.5.5 mode separation
-
-The primary audience is a solo presenter on a phone or tablet. Present is the primary library action; Rehearse is the separate secondary action for dialogue, rehearsal roles and app voices. Two independent progress values preserve positions. Recording is deliberately basic: camera preview, visible recording state, stop/save and latest-take review; no editing studio. Preserve the existing dark/mint brand and offline speech/Studio assets.
-
-When using linked documents, do not silently replace local work. Show the first changed excerpt, give an offline saved-copy option, and preserve an unlinked backup before accepting remote text. Settings autosave and explain script-level scope. Onboarding test reports actual observations. Real-device acceptance remains required for reader, camera, speech, floating overlay and accessibility.
-
-## 1.5.6 settings
-
-Dedicated full-screen category navigation replaces the script-settings dialog. Compact windows show a category index and one scrollable page; expanded windows retain a scrollable rail beside the selected page. Done is anchored at the bottom. Five categories are Pacing, Appearance, Speakers & rehearsal, Display & hardware, Advanced. Reading modes and input readiness are explicit; settings that do not apply remain hidden or labelled. Speaker cards co-locate role, voice, preview, photo and colour. Settings autosave per script; reading presets and future-script defaults never transfer script text, links, progress or cast. Preview is read-only, supports three contexts and representative speaker passages. Use native default fonts and touch targets, visual theme samples, mint selected states, and no third-party branding in UX copy.
-
-## 1.5.7 rehearsal and shared-file workflows
-
-Keep the solo-presenter path unchanged. Rehearsal insights and memorisation belong to rehearsal, not live presentation or recording. Observed matched words are not equivalent to scrolled words, and neither represents pronunciation accuracy. Memorisation changes only the rendered text, preserving cue labels, dialogue attribution and the original script. Use an explicit reveal control and independent starting position. Insights are local and limited to 30 sessions per script. Shared-file sync is optional, provider-backed and user-driven: expose the saved copy, detect local/remote divergence, never silently overwrite, and preserve revision backups. No account or network dependency is introduced into offline reading.
+Automated layout, contrast, preference isolation, comparable-session criteria and prior regression tests. Native visual inspection and interaction on actual phone/tablet, TalkBack, large fonts, microphone and recording, and document-provider testing remain required; no device/emulator available in build environment. No new raster assets or model downloads are introduced.

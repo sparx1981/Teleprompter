@@ -161,12 +161,12 @@ final class PromptView extends View {
             ScriptTokens.Word word=tokens.words.get(wordIndex);Path selection=new Path();layout.getSelectionPath(word.start,word.end,selection);p.setColor(0x6683e8ca);c.drawPath(selection,p);
         }
         layout.draw(c);c.restore();
-        if(s.guide){p.setColor(s.color==2?0xff126b54:0xff83e8ca);float lineY=s.flip?getHeight()-focus:focus;
+        if(s.guide){p.setColor(s.color==2?0xff4449a8:0xffa5a9ff);float lineY=s.flip?getHeight()-focus:focus;
         Path marker=new Path();marker.moveTo(dp(3),lineY+dp(8));marker.lineTo(dp(13),lineY+dp(14));marker.lineTo(dp(3),lineY+dp(20));marker.close();c.drawPath(marker,p);
-        p.setStrokeWidth(dp(s.guideWeight));p.setColor(s.color==2?0xff126b54:0xcc83dfcf);p.setPathEffect(new DashPathEffect(new float[]{dp(5),dp(5)},0));c.drawLine(0,lineY-dp(2),getWidth(),lineY-dp(2),p);p.setPathEffect(null);p.setColor(s.color==2?0xff126b54:0xff83dfcf);c.drawLine(dp(4),lineY-dp(10),dp(4),lineY+dp(10),p);c.drawLine(getWidth()-dp(4),lineY-dp(10),getWidth()-dp(4),lineY+dp(10),p);}
-        if(cueUntil==Long.MAX_VALUE||(!activeCue.isEmpty()&&cueUntil==0)){p.setColor(0xe0101319);c.drawRect(0,0,getWidth(),dp(38),p);p.setColor(0xff83e8ca);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(sp(13));c.drawText(cueUntil==Long.MAX_VALUE?"PARTNER SPEAKING":"PAUSED · TAP TO CONTINUE",getWidth()/2f,dp(24),p);}
+        p.setStrokeWidth(dp(s.guideWeight));p.setColor(s.color==2?0xff4449a8:0xcca5a9ff);p.setPathEffect(new DashPathEffect(new float[]{dp(5),dp(5)},0));c.drawLine(0,lineY-dp(2),getWidth(),lineY-dp(2),p);p.setPathEffect(null);p.setColor(s.color==2?0xff4449a8:0xffa5a9ff);c.drawLine(dp(4),lineY-dp(10),dp(4),lineY+dp(10),p);c.drawLine(getWidth()-dp(4),lineY-dp(10),getWidth()-dp(4),lineY+dp(10),p);}
+        if(cueUntil==Long.MAX_VALUE||(!activeCue.isEmpty()&&cueUntil==0)){p.setColor(0xe0101319);c.drawRect(0,0,getWidth(),dp(38),p);p.setColor(0xffa5a9ff);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(sp(13));c.drawText(cueUntil==Long.MAX_VALUE?"PARTNER SPEAKING":"PAUSED · TAP TO CONTINUE",getWidth()/2f,dp(24),p);}
         else if(count>0||!activeCue.isEmpty()){
-            p.setColor(0xbb000000);c.drawRect(0,0,getWidth(),getHeight(),p);p.setColor(0xff83e8ca);p.setTextAlign(Paint.Align.CENTER);
+            p.setColor(0xbb000000);c.drawRect(0,0,getWidth(),getHeight(),p);p.setColor(0xffa5a9ff);p.setTextAlign(Paint.Align.CENTER);
             if(count>0||cueUntil>now){p.setTextSize(sp(84));c.drawText(""+(count>0?count:(int)Math.ceil((cueUntil-now)/1000.0)),getWidth()/2f,getHeight()/2f,p);}
             p.setTextSize(sp(14));c.drawText(count>0?"GET READY":cueUntil>now?"TIMED PAUSE":"PAUSED · TAP TO CONTINUE",getWidth()/2f,getHeight()/2f+dp(32),p);
         }

@@ -71,7 +71,7 @@ final class Onboarding {
         LinearLayout nav=a.row();
         if(step!=0){a.weighted(nav,a.button("Back",false,this::back));a.gap(nav,10);}
         continueButton=a.button(step==5?(first?"Finish setup":"Save defaults"):"Continue",true,this::next);a.weighted(nav,continueButton);a.add(frame,nav,-2);
-        a.gap(frame,6);TextView hint=a.text("Defaults for new scripts · adjustable per script",11,MainActivity.MUTED);hint.setGravity(Gravity.CENTER);a.add(frame,hint,-2);
+        a.gap(frame,6);TextView hint=a.text("Future scripts only · adjustable per script",11,MainActivity.MUTED);hint.setGravity(Gravity.CENTER);a.add(frame,hint,-2);
         frame.setFocusableInTouchMode(true);frame.requestFocus();
         rendering=false;
     }
@@ -82,14 +82,14 @@ final class Onboarding {
     void section(String label){a.add(body,a.heading(label,17),-2);a.gap(body,10);}
     LinearLayout card(LinearLayout parent,String title,String description,boolean selected,Runnable action){
         LinearLayout card=a.row();card.setPadding(a.d(16),a.d(15),a.d(16),a.d(15));card.setGravity(Gravity.CENTER_VERTICAL);
-        GradientDrawable border=a.shape(selected?0xff203b36:MainActivity.PANEL,14);border.setStroke(a.d(selected?2:1),selected?MainActivity.MINT:MainActivity.LINE);card.setBackground(border);
+        GradientDrawable border=a.shape(selected?MainActivity.palette.selected:MainActivity.PANEL,14);border.setStroke(a.d(selected?2:1),selected?MainActivity.MINT:MainActivity.palette.outline);android.graphics.drawable.StateListDrawable states=new android.graphics.drawable.StateListDrawable();GradientDrawable focus=a.shape(selected?MainActivity.palette.selected:MainActivity.PANEL,14);focus.setStroke(a.d(2),MainActivity.MINT);states.addState(new int[]{android.R.attr.state_focused},focus);states.addState(new int[]{},border);card.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((MainActivity.MINT&0xffffff)|0x30000000),states,a.shape(android.graphics.Color.WHITE,14)));
         LinearLayout words=a.col();a.add(words,a.heading(title,17),-2);if(!description.isEmpty()){a.gap(words,5);a.add(words,a.text(description,13,MainActivity.MUTED),-2);}a.weighted(card,words);a.gap(card,12);
         RadioButton indicator=new RadioButton(a);indicator.setChecked(selected);indicator.setClickable(false);indicator.setFocusable(false);indicator.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);card.addView(indicator,new LinearLayout.LayoutParams(a.d(32),a.d(40)));
         card.setClickable(true);card.setFocusable(true);card.setSelected(selected);card.setContentDescription(title+", "+description+(selected?", selected":""));card.setOnClickListener(v->action.run());
         a.add(parent,card,-2);a.gap(parent,10);return card;
     }
     void primary(){
-        heading(first?"How will you use Teleprompter?":"New script defaults","Choose your usual setup. These settings are copied into new and imported scripts, and can be customised separately in each script’s settings. Changing defaults does not change existing scripts.");
+        heading(first?"How will you use Teleprompter?":"Default script settings","Choose your usual setup. These settings are copied into new and imported scripts, and can be customised separately in each script’s settings. Changing defaults does not change existing scripts.");
         card(body,"Solo speaker","Presentations, speeches, videos or practising by yourself.",!profile.multi,()->{profile.multi=false;show();});
         card(body,"Multiple speakers","Shared presentations, interviews, dialogue or actors rehearsing lines.",profile.multi,()->{profile.multi=true;show();});
         a.gap(body,8);a.add(body,a.text("You can create both types of script at any time.",13,MainActivity.MUTED),-2);
@@ -142,7 +142,7 @@ final class Onboarding {
     void display(){
         heading("Make it comfortable to read","Set basic display preferences for your phone, tablet or mirrored teleprompter rig.");
         LinearLayout preview=a.col();preview.setPadding(a.d(12),a.d(15),a.d(12),a.d(15));preview.setBackground(a.shape(profile.color==2?0xfff7f4eb:0xff080a0d,13));
-        TextView sample=a.text("Speak naturally.\nLook up and connect.",profile.size,profile.color==2?0xff171b20:profile.color==1?0xffffe0a0:MainActivity.INK);sample.setGravity(profile.center?Gravity.CENTER:Gravity.START);sample.setScaleX(profile.mirror?-1:1);a.add(preview,sample,-2);a.add(body,preview,-2);a.gap(body,16);
+        TextView sample=a.text("Speak naturally.\nLook up and connect.",profile.size,profile.color==2?0xff171b20:profile.color==1?0xffffe0a0:0xfff4f7fa);sample.setGravity(profile.center?Gravity.CENTER:Gravity.START);sample.setScaleX(profile.mirror?-1:1);a.add(preview,sample,-2);a.add(body,preview,-2);a.gap(body,16);
         slider("Text size",18,100,profile.size," sp",v->{profile.size=v;sample.setTextSize(v);});
         slider("Start countdown",0,10,profile.countdown," sec",v->profile.countdown=v);
         Switch mirror=new Switch(a);mirror.setText("Mirror horizontally (reflective glass)");mirror.setTextColor(MainActivity.INK);mirror.setChecked(profile.mirror);mirror.setOnCheckedChangeListener((v,c)->{profile.mirror=c;sample.setScaleX(c?-1:1);});mirror.setMinHeight(a.d(52));a.add(body,mirror,-2);
@@ -150,17 +150,17 @@ final class Onboarding {
         Switch hide=new Switch(a);hide.setText("Hide unused reader controls");hide.setTextColor(MainActivity.INK);hide.setChecked(profile.hideUnusedControls);hide.setOnCheckedChangeListener((v,c)->profile.hideUnusedControls=c);hide.setMinHeight(a.d(52));a.add(body,hide,-2);
         a.add(body,a.text("Hide WPM buttons when following your spoken words. They return if fixed pacing is needed.",13,MainActivity.MUTED),-2);
         section("Reading theme");RadioGroup themes=new RadioGroup(a);
-        for(String label:SetupProfile.THEMES){RadioButton r=new RadioButton(a);r.setId(View.generateViewId());r.setText(label);r.setTextColor(MainActivity.INK);themes.addView(r);}themes.check(themes.getChildAt(profile.color).getId());themes.setOnCheckedChangeListener((g,id)->{profile.color=g.indexOfChild(g.findViewById(id));preview.setBackground(a.shape(profile.color==2?0xfff7f4eb:0xff080a0d,13));sample.setTextColor(profile.color==2?0xff171b20:profile.color==1?0xffffe0a0:MainActivity.INK);});a.add(body,themes,-2);
+        for(String label:SetupProfile.THEMES){RadioButton r=new RadioButton(a);r.setId(View.generateViewId());r.setText(label);r.setTextColor(MainActivity.INK);themes.addView(r);}themes.check(themes.getChildAt(profile.color).getId());themes.setOnCheckedChangeListener((g,id)->{profile.color=g.indexOfChild(g.findViewById(id));preview.setBackground(a.shape(profile.color==2?0xfff7f4eb:0xff080a0d,13));sample.setTextColor(profile.color==2?0xff171b20:profile.color==1?0xffffe0a0:0xfff4f7fa);});a.add(body,themes,-2);
     }
     void review(){
         heading("Try your settings","Try your pace, reading guide, microphone and voices on a temporary test script. You can return to adjust these defaults or skip the test.");
-        if(!testResult.isEmpty()){a.add(body,a.text(testResult,14,MainActivity.MINT),-2);a.gap(body,8);}a.add(body,a.button(testResult.isEmpty()?"Start quick test":"Try again",true,a::testSetup),-2);a.gap(body,16);
+        if(!testResult.isEmpty()){a.add(body,a.text(testResult,14,MainActivity.MINT),-2);a.gap(body,8);}a.add(body,a.button(testResult.isEmpty()?"Start quick test":"Try again",false,a::testSetup),-2);a.gap(body,16);
         a.add(body,a.text("These defaults apply to new and imported scripts. Each script can be customised independently. Existing scripts, their text and progress stay unchanged.",13,MainActivity.MUTED),-2);a.gap(body,10);
         summary("Primary use",profile.multi?"Multiple speakers":"Solo speaker",0);
         if(profile.multi){summary("Cast",profile.names.size()+" speakers",1);summary("Who reads aloud?",profile.spokenMode<0?SetupProfile.PLAYBACK[profile.playback]:SpokenParts.LABELS[profile.spokenMode],2);if(profile.spokenMode==SpokenParts.NONE)summary("Human lines",profile.roleName(),2);else for(int i=0;i<profile.names.size();i++)summary(profile.name(i),SpokenParts.speaks(profile.spokenMode,profile.spokenExclusions,profile.name(i))?VoicePicker.label(a,profile.voices.get(i)):"Read by a person",2);}
         summary("Pacing",SetupProfile.PACE[profile.speechMode]+" · "+profile.wpm+" WPM",3);
         summary("Display",profile.size+" sp · "+profile.countdown+"s countdown · "+SetupProfile.THEMES[profile.color]+(profile.mirror?" · Mirrored":"")+(profile.hideUnusedControls?" · Hide unused controls":""),4);
-        a.gap(body,12);a.add(body,a.text("Change defaults from New script defaults in the library. To change one script, open it and use Script settings.",13,MainActivity.MUTED),-2);
+        a.gap(body,12);a.add(body,a.text("Change defaults in Settings → Default script settings. To change one script, open it and use Script settings.",13,MainActivity.MUTED),-2);
     }
     void summary(String title,String value,int target){
         LinearLayout line=a.row();line.setBackground(a.outlined(MainActivity.PANEL));line.setPadding(a.d(14),a.d(12),a.d(10),a.d(12));LinearLayout t=a.col();a.add(t,a.text(title,12,MainActivity.MUTED),-2);a.gap(t,4);a.add(t,a.heading(value,15),-2);a.weighted(line,t);line.addView(a.button("Edit",false,()->{step=target;show();}));a.add(body,line,-2);a.gap(body,8);

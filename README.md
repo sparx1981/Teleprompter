@@ -92,3 +92,15 @@ Native physical-device testing is still required: compact and expanded Android w
 - No account, API key, cloud speech service or new model download is required for rehearsal or memorisation. Shared file access requires the user's chosen provider and its permissions.
 
 Validation: 84 JVM tests passed, including new metrics, masking, revision and conflict-handling tests. ARM64 debug APK signed and verified, 188,827,577 bytes; the bundled offline speech and Studio voices remain. Physical device and cloud-provider integration tests are still needed.
+
+## 1.5.8 — Graphite & Indigo and rehearsal workflows
+
+All 20 source-review recommendations have been addressed in the revised workflows:
+- **Library:** unified Import script screen (file, link, shared plain-text document, paste); accessible settings, favourite and overflow icons; compact practice-history link is always visible; partial measured sessions are included in Rehearsed; clear search/show all actions.
+- **Practice workspace:** direct presentation remains separate. Rehearse opens reading, memorisation, insights and recording; partial rehearsals have quick resume and a separate start-from-beginning action. History is accessible before the first rehearsal. Memorisation levels show examples.
+- **Insights:** latest position/time/matched pace, measured sessions and completed passes, trend of up to eight comparable completed word-follow sessions for the current script revision and memorisation level, expandable detailed history.
+- **Global settings:** follow system, dark or light application appearance; direct default pacing, reading appearance, rig settings, cast/voices and presets, plus optional walkthrough and help. Defaults affect new/imported scripts only. Each existing script retains its preferences and reading theme.
+- **Design:** unified graphite/indigo tokens, accessible text and interactive boundary contrast, 48dp minimum control targets, larger playback/recording actions, status-aware disabled/focus/selected states, revised splash and launcher icon. Compact controls adapt to narrow windows and font scale; record stop remains available independently of secondary scrolling. WPM changes update the pace indicator without repeated toast messages.
+- **Preserved:** offline speech recognition, bundled Studio voices, local history, document conflict and revision safeguards, Polymorphic Studios attribution and the 200 MB ARM64 APK target.
+
+Validation: 90 JVM tests passed (84 previous + 6 added for themes, contrast, font-responsive layout, comparable trends and isolated future defaults); Android lint error check passed. Native phone/tablet rendering, TalkBack, real microphone/recording and cloud-provider interactions still need hardware testing. The APK is debug-signed for testing, not a Play Store release bundle.

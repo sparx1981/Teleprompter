@@ -1,0 +1,51 @@
+package com.polymorphicstudios.teleprompter;
+
+import android.app.AlertDialog;
+import android.widget.*;
+import android.view.View;
+import java.util.*;
+
+/** Application-wide appearance and future-script preferences, independent of existing scripts. */
+final class GlobalSettings {
+    static void persist(MainActivity a){try{a.getPreferences(0).edit().putString("setupProfile",a.setupProfile.json().toString()).apply();}catch(Exception e){a.toast("Could not save preferences");}}
+    static void show(MainActivity a){
+        LinearLayout body=a.pageBody("global","Settings","Application preferences and defaults for future scripts",a::library);a.current=null;
+        a.sectionHeading(body,"Application appearance");
+        a.radioOptions(body,AppPalette.MODES,a.themePreference,a::changeTheme);
+        a.add(body,a.text("Reading colours are set separately for each script.",13,MainActivity.MUTED),-2);
+        a.sectionHeading(body,"Default script settings");
+        a.option(body,"Pacing","Reading mode, speed and countdown",()->defaults(a,0));
+        a.option(body,"Reading appearance","Text size, layout, theme and reading guide",()->defaults(a,1));
+        a.option(body,"Display & hardware","Mirroring and reader controls",()->defaults(a,3));
+        a.option(body,"Speaker preferences","Default cast and rehearsal voices",()->speakers(a));
+        a.option(body,"Reading presets","Save, apply or delete reusable reading configurations",()->defaults(a,4));
+        a.sectionHeading(body,"Help & setup");
+        a.option(body,"Setup walkthrough","Review all defaults and run a quick test",()->a.startSetup(false));
+        a.option(body,"Help & about","Using the reader, privacy and app information",()->new AlertDialog.Builder(a).setTitle("Teleprompter · Polymorphic Studios").setMessage("Present reads all lines without app voices. Rehearse includes memorisation, Studio dialogue and local practice insights.\n\nYour scripts, voices and speech recognition work offline. Linked documents require access to their provider when checking or publishing changes.\n\nDefault settings affect new and imported scripts only. Open a script to customise its own settings.\n\nVersion 1.5.8").setPositiveButton("Close",null).show());
+    }
+    static void defaults(MainActivity a,int page){
+        Script draft=a.setupProfile.newScript("Default script settings",a.setupProfile.quickSample(),"");
+        a.current=null;a.screen="settings";a.settingsScreen=new SettingsScreen(a,draft,()->show(a),"Future scripts");
+        a.settingsScreen.page=page;a.settingsScreen.show();
+    }
+    static void speakers(MainActivity a){
+        SetupProfile p=a.setupProfile;LinearLayout body=a.pageBody("speakerPrefs","Speaker preferences","Defaults for new scripts only",()->show(a));
+        a.radioOptions(body,new String[]{"Solo speaker","Multiple speakers"},p.multi?1:0,i->{p.multi=i==1;persist(a);speakers(a);});
+        if(!p.multi){a.add(body,a.text("New scripts start without a cast. You can add speakers to any script later.",14,MainActivity.MUTED),-2);return;}
+        a.sectionHeading(body,"Default cast");
+        LinearLayout count=a.row();count.addView(a.button("−",false,()->{p.resize(p.names.size()-1);persist(a);speakers(a);}));a.weighted(count,a.heading(p.names.size()+" speakers",16));count.addView(a.button("+",false,()->{p.resize(p.names.size()+1);persist(a);speakers(a);}));a.add(body,count,-2);
+        for(int i=0;i<p.names.size();i++){int n=i;String name=p.name(i);
+            a.option(body,name,VoicePicker.label(a,p.voices.get(i)),()->{
+                String[] options={"Rename speaker","Choose Studio or device voice","Preview voice"};
+                new AlertDialog.Builder(a).setTitle(name).setItems(options,(d,j)->{if(j==0)rename(a,n);else if(j==1)VoicePicker.choose(a,name,p.voices.get(n),key->{p.voices.set(n,key);persist(a);speakers(a);});else a.partner().preview(p.voices.get(n),name,()->a.toast("Preview complete"),a::toast);}).setNegativeButton("Cancel",null).show();
+            });
+        }
+        a.sectionHeading(body,"Application spoken parts");
+        int mode=p.spokenMode==SpokenParts.LEGACY?(p.playback==1?SpokenParts.SPECIFIC:SpokenParts.NONE):p.spokenMode;
+        a.radioOptions(body,new String[]{"None","All","Specific parts"},mode,i->{p.spokenMode=i;if(i==SpokenParts.SPECIFIC)p.spokenExclusions="[]";persist(a);speakers(a);});
+        if(mode==SpokenParts.SPECIFIC)for(String name:p.names)a.switcher(body,"Read "+name+" aloud",SpokenParts.speaks(mode,p.spokenExclusions,name),v->{p.spokenExclusions=SpokenParts.set(p.spokenExclusions,name,v);persist(a);});
+        if(mode==SpokenParts.NONE){a.sectionHeading(body,"Which lines will you practise?");ArrayList<String> roles=new ArrayList<>();roles.add("All speakers");roles.addAll(p.names);a.radioOptions(body,roles.toArray(new String[0]),p.role+1,i->{p.role=i-1;persist(a);speakers(a);});if(p.role>=0)a.switcher(body,"Show other speakers as context cues",p.playback!=2,v->{p.playback=v?0:2;persist(a);});}
+        a.add(body,a.text("The speaking assignments apply to rehearsal. Live presentation always shows all lines.",13,MainActivity.MUTED),-2);
+    }
+    static void rename(MainActivity a,int index){SetupProfile p=a.setupProfile;String old=p.name(index);EditText field=a.field("Speaker name",old,false);AlertDialog dlg=new AlertDialog.Builder(a).setTitle("Rename default speaker").setView(field).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();dlg.setOnShowListener(v->dlg.getButton(-1).setOnClickListener(w->{String name=field.getText().toString().trim();p.names.set(index,name);String error=p.validateNames();if(!error.isEmpty()){p.names.set(index,old);field.setError(error);return;}if(p.spokenMode==SpokenParts.SPECIFIC){boolean read=SpokenParts.speaks(p.spokenMode,p.spokenExclusions,old);p.spokenExclusions=SpokenParts.set(p.spokenExclusions,old,true);p.spokenExclusions=SpokenParts.set(p.spokenExclusions,name,read);}persist(a);dlg.dismiss();speakers(a);}));dlg.show();}
+}

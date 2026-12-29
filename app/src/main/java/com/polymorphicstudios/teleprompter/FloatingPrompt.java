@@ -45,7 +45,7 @@ public class FloatingPrompt extends Service {
     }
     void clamp(){android.util.DisplayMetrics m=getResources().getDisplayMetrics();params.width=Math.min(m.widthPixels,params.width);params.height=Math.min(m.heightPixels,params.height);params.x=Math.max(0,Math.min(params.x,m.widthPixels-params.width));params.y=Math.max(0,Math.min(params.y,m.heightPixels-params.height));}
     @Override public void onConfigurationChanged(android.content.res.Configuration c){super.onConfigurationChanged(c);if(panel!=null){clamp();wm.updateViewLayout(panel,params);}}
-    TextView label(String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(0xff83e8ca);t.setGravity(Gravity.CENTER);return t;}
+    TextView label(String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(0xffa5a9ff);t.setGravity(Gravity.CENTER);return t;}
     void remove(){if(view!=null)view.pause();if(wm!=null&&panel!=null)try{wm.removeView(panel);}catch(Exception ignored){}panel=null;view=null;}
     @Override public void onDestroy(){remove();stopForeground(true);super.onDestroy();}
 }

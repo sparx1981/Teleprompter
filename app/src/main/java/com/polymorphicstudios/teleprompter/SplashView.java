@@ -9,7 +9,8 @@ import android.view.View;
 
 /** Native, resolution-independent launch artwork. Text moves along fixed sine-wave rails. */
 final class SplashView extends View {
-    private static final int BACK=0xff10131b, WHITE=0xfff5f7fa;
+    private final AppPalette palette=MainActivity.palette;
+    private final int BACK=palette.bg, WHITE=palette.ink;
     private static final String TITLE="TELEPROMPTER";
     private static final String SUBTITLE="SPEAK NATURALLY • DELIVER CONFIDENTLY";
     private static final String CREDIT="CREATED BY POLYMORPHIC STUDIOS";
@@ -20,8 +21,8 @@ final class SplashView extends View {
     };
     private static final float[] LEVEL={525,615,705};
     private static final float[] AMP={24,30,25};
-    private static final int[] RAIL={0xff315e5a,0xff35aa92,0xff394952};
-    private static final int[] LETTERS={0xffa4afb5,0xffb1c7c7,0xff9eafb6};
+    private final int[] RAIL={palette.outline,palette.accent,palette.line};
+    private final int[] LETTERS={palette.muted,palette.ink,palette.muted};
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
     private final Path[] paths={new Path(),new Path(),new Path()};
     private final float[] lengths=new float[3],periods=new float[3];
@@ -30,10 +31,10 @@ final class SplashView extends View {
     private final Typeface regular=Typeface.create("sans-serif",Typeface.NORMAL);
     private final Typeface medium=Typeface.create("sans-serif-medium",Typeface.NORMAL);
     private final Typeface bold=Typeface.create("sans-serif-black",Typeface.NORMAL);
-    private final Shader ambient=new RadialGradient(354,624,430,new int[]{0xff153b37,0xff10252a,BACK},new float[]{0,.49f,1},Shader.TileMode.CLAMP);
-    private final Shader grid=new RadialGradient(354,655,440,new int[]{0x553e6268,0x28334b58,0x00334b58},new float[]{0,.65f,1},Shader.TileMode.CLAMP);
-    private final Shader edges=new LinearGradient(0,0,709,0,new int[]{BACK,0x0010131b,0x0010131b,BACK},new float[]{0,.12f,.88f,1},Shader.TileMode.CLAMP);
-    private final Shader progress=new LinearGradient(60,0,650,0,0xff12b78b,0xff87f5d1,Shader.TileMode.CLAMP);
+    private final Shader ambient=new RadialGradient(354,624,430,new int[]{palette.selected,palette.panel,BACK},new float[]{0,.49f,1},Shader.TileMode.CLAMP);
+    private final Shader grid=new RadialGradient(354,655,440,new int[]{(palette.outline&0xffffff)|0x39000000,(palette.outline&0xffffff)|0x19000000,palette.outline&0xffffff},new float[]{0,.65f,1},Shader.TileMode.CLAMP);
+    private final Shader edges=new LinearGradient(0,0,709,0,new int[]{BACK,BACK&0xffffff,BACK&0xffffff,BACK},new float[]{0,.12f,.88f,1},Shader.TileMode.CLAMP);
+    private final Shader progress=new LinearGradient(60,0,650,0,palette.accent,palette.light?0xff7276d3:0xffb5b8ff,Shader.TileMode.CLAMP);
     private SplashLayout layout;
     private float layoutWidth=-1,layoutHeight=-1;
     SplashView(Context c,long duration){
@@ -66,7 +67,7 @@ final class SplashView extends View {
         c.save();c.clipRect(0,385,709,760);
         for(int i=0;i<3;i++){
             paint.setStyle(Paint.Style.STROKE);paint.setColor(RAIL[i]);paint.setStrokeWidth(i==1?4:3);
-            if(i==1){paint.setStrokeWidth(13);paint.setColor(0x172ccfab);c.drawPath(paths[i],paint);paint.setStrokeWidth(4);paint.setColor(RAIL[i]);}
+            if(i==1){paint.setStrokeWidth(13);paint.setColor((palette.accent&0xffffff)|0x17000000);c.drawPath(paths[i],paint);paint.setStrokeWidth(4);paint.setColor(RAIL[i]);}
             c.drawPath(paths[i],paint);
             paint.setStyle(Paint.Style.FILL);paint.setColor(LETTERS[i]);paint.setTypeface(medium);paint.setTextSize(25);paint.setTextAlign(Paint.Align.LEFT);
             // A constant arc-length offset gives smooth horizontal motion, following the curve.
@@ -75,16 +76,16 @@ final class SplashView extends View {
         }
         paint.setShader(edges);c.drawRect(0,385,709,760,paint);paint.setShader(null);c.restore();
         line(c,TITLE,822,56,bold,WHITE,622);
-        line(c,SUBTITLE,868,21,medium,0xff41b9a2,640);
-        line(c,CREDIT,931,18,regular,0xffa1aab6,630);
+        line(c,SUBTITLE,868,21,medium,palette.accent,640);
+        line(c,CREDIT,931,18,regular,palette.muted,630);
         c.restore();
         if(l.compact)c.translate(0,-570);
-        paint.setColor(0xff29313d);c.drawRoundRect(60,1255,649,1271,8,8,paint);
+        paint.setColor(palette.line);c.drawRoundRect(60,1255,649,1271,8,8,paint);
         float fraction=animate?Math.min(1f,elapsed/(float)duration):1;
         float end=60+589*fraction;
-        if(end>60){paint.setColor(0x2447d8b4);c.drawRoundRect(55,1250,end+5,1276,13,13,paint);paint.setShader(progress);c.drawRoundRect(60,1255,end,1271,8,8,paint);paint.setShader(null);}
-        line(c,"Preparing your workspace…",1311,21,regular,0xffb0b8c4,620);
-        line(c,"Private by design • Scripts stored on device",1342,18,regular,0xff969fab,650);
+        if(end>60){paint.setColor((palette.accent&0xffffff)|0x24000000);c.drawRoundRect(55,1250,end+5,1276,13,13,paint);paint.setShader(progress);c.drawRoundRect(60,1255,end,1271,8,8,paint);paint.setShader(null);}
+        line(c,"Preparing your workspace…",1311,21,regular,palette.muted,620);
+        line(c,"Private by design • Scripts stored on device",1342,18,regular,palette.muted,650);
         c.restore();
         if(animate&&elapsed<duration&&isShown())postInvalidateOnAnimation();
     }
