@@ -62,13 +62,13 @@ jobs:
             adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
             adb shell wm size 1080x1920
             adb shell wm density 420
-            adb shell am instrument -w com.polymorphicstudios.teleprompter.test/com.polymorphicstudios.teleprompter.StoreCapture
-            adb pull /sdcard/Android/data/com.polymorphicstudios.teleprompter/files/store-captures/. store-captures/phone
-            adb shell am force-stop com.polymorphicstudios.teleprompter
+            adb shell am instrument -w com.Teleprompter.game.test/com.polymorphicstudios.teleprompter.StoreCapture
+            adb pull /sdcard/Android/data/com.Teleprompter.game/files/store-captures/. store-captures/phone
+            adb shell am force-stop com.Teleprompter.game
             adb shell wm size 1600x2560
             adb shell wm density 240
-            adb shell am instrument -w com.polymorphicstudios.teleprompter.test/com.polymorphicstudios.teleprompter.StoreCapture
-            adb pull /sdcard/Android/data/com.polymorphicstudios.teleprompter/files/store-captures/. store-captures/tablet
+            adb shell am instrument -w com.Teleprompter.game.test/com.polymorphicstudios.teleprompter.StoreCapture
+            adb pull /sdcard/Android/data/com.Teleprompter.game/files/store-captures/. store-captures/tablet
       - uses: actions/upload-artifact@v4
         if: always()
         with:

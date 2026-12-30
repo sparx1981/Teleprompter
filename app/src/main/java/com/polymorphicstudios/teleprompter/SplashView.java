@@ -11,7 +11,7 @@ import android.view.View;
 final class SplashView extends View {
     private final AppPalette palette=MainActivity.palette;
     private final int BACK=palette.bg, WHITE=palette.ink;
-    private static final String TITLE="TELEPROMPTER";
+    private static final String TITLE="TELEPROMPTER PRO";
     private static final String SUBTITLE="SPEAK NATURALLY • DELIVER CONFIDENTLY";
     private static final String CREDIT="CREATED BY POLYMORPHIC STUDIOS";
     private static final String[] WORDS={

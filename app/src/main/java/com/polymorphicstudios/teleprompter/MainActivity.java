@@ -141,7 +141,7 @@ public class MainActivity extends Activity {
     void toast(String t){Toast.makeText(this,t,Toast.LENGTH_LONG).show();}
     void library(){
         libraryLimit=40;stopSession();saveEditor();save();base("library");current=null;practiceOrigin=false;practiceBack=null;
-        LinearLayout bar=row();LinearLayout brand=col();TextView mark=text("POLYMORPHIC STUDIOS",10,MINT);mark.setLetterSpacing(.10f);add(brand,mark,-2);add(brand,heading("Teleprompter",26),-2);weighted(bar,brand);gap(bar,8);utility(bar,R.drawable.ic_settings,"Application settings",()->GlobalSettings.show(this));add(root,bar,-2);gap(root,12);
+        LinearLayout bar=row();LinearLayout brand=col();TextView mark=text("POLYMORPHIC STUDIOS",10,MINT);mark.setLetterSpacing(.10f);add(brand,mark,-2);add(brand,heading("Teleprompter Pro",26),-2);weighted(bar,brand);gap(bar,8);utility(bar,R.drawable.ic_settings,"Application settings",()->GlobalSettings.show(this));add(root,bar,-2);gap(root,12);
         // Scroll the whole library body so search/import remain reachable on short windows.
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);LinearLayout content=col();scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         actionRow(content,button("+ New script",true,this::newScript),button("Import script",false,this::importOptions));gap(content,12);
